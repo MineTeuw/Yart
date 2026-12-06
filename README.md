@@ -1,0 +1,233 @@
+# Yart Client — winter site
+
+A Christmas-themed marketing site, license dashboard, crypto checkout and staff desk for **Yart
+Client**. Built with Next.js 16 (App Router), React 19, TypeScript and a custom CSS design system.
+Deploys to Vercel as-is.
+
+- Landing page with the real ClickGUI screenshot, showcase video, GUI gallery, advent grid and FAQ
+- License dashboard with a **direct JAR download** (no GitHub redirect)
+- **Yart+** checkout: $10 USD in BTC / ETH / LTC / SOL, one buyer verified at a time
+- Staff desk: approve payments, open **order tickets**, chat with the buyer, attach a `.jar`
+- Editable site announcement, checkout pause switch and public changelog
+- Server-side security: signed expiring sessions, password cooldown, rate limits, origin checks,
+  access tokens for purchases and tickets, CSP and hardened headers
+
+---
+
+## Quick start
+
+```bash
+cd yart-site
+npm install
+cp .env.example .env.local   # then edit the values
+npm run dev
+```
+
+Open <http://localhost:3000>.
+
+The repository ships with `.env.local` for local preview only. It contains **placeholder crypto
+addresses** and `NEXT_PUBLIC_CHECKOUT_DEMO=1`, which shows a "preview mode" warning on checkout.
+The local admin password is `yart-admin` — change it before deploying.
+
+### Scripts
+
+| Script | What it does |
+| --- | --- |
+| `npm run dev` | Start the dev server on port 3000 |
+| `npm run build` | Production build (also type-checks) |
+| `npm run start` | Serve the production build |
+
+---
+
+## Environment variables
+
+Copy `.env.example` to `.env.local` and fill in the values. On Vercel, add the same variables in
+**Project → Settings → Environment Variables**.
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `NEXT_PUBLIC_SITE_URL` | Recommended | Canonical URL used for metadata, sitemap, robots and origin checks |
+| `SITE_ORIGIN` | No | Extra allowed origin(s) for previews, comma-separated |
+| `NEXT_PUBLIC_BTC_ADDRESS` | For BTC checkout | Bitcoin address shown on checkout |
+| `NEXT_PUBLIC_ETH_ADDRESS` | For ETH checkout | Ethereum mainnet address |
+| `NEXT_PUBLIC_LTC_ADDRESS` | For LTC checkout | Litecoin address |
+| `NEXT_PUBLIC_SOL_ADDRESS` | For SOL checkout | Solana address |
+| `NEXT_PUBLIC_CHECKOUT_DEMO` | No | `1` shows the preview-mode warning. Set `0` for production |
+| `ADMIN_PASSWORD` | **Yes** | Password for `/admin`. Server-side only |
+| `ADMIN_SECRET` | **Yes** | Long random value used to sign admin sessions. Changing it logs everyone out |
+| `ADMIN_SESSION_HOURS` | No | Session lifetime, 1–72 (default `8`) |
+| `KV_REST_API_URL` | Recommended on Vercel | Upstash Redis REST URL (Vercel KV sets this automatically) |
+| `KV_REST_API_TOKEN` | Recommended on Vercel | Upstash Redis REST token |
+| `UPSTASH_REDIS_REST_URL` | Alternative | Used if the `KV_*` names are absent |
+| `UPSTASH_REDIS_REST_TOKEN` | Alternative | Used if the `KV_*` names are absent |
+| `BLOB_READ_WRITE_TOKEN` | For ticket uploads on Vercel | Vercel Blob store token for `.jar` attachments |
+
+A coin with an empty address is disabled in the checkout UI. The API also rejects purchases for
+coins without an address and when the checkout is paused from the staff desk.
+
+---
+
+## Crypto checkout and the queue
+
+1. Buyer picks a network. The page shows the address, a QR code and the $10 USD price.
+2. Buyer sends the USD equivalent and pastes the transaction ID.
+3. The transaction ID is validated by format:
+   - BTC / LTC: 64 hex characters
+   - ETH: `0x` + 64 hex characters (the prefix is optional)
+   - SOL: 64–100 base58 characters
+4. The first purchase takes the **active verification slot** (20-minute window). Every later
+   purchase is appended to a **FIFO queue** (45-minute expiry).
+5. In `/admin → Payments`, staff open the explorer link, verify the amount, then **Approve** or
+   **Reject** with an optional note shown to the buyer.
+6. Approval generates a `YART-XXXX-XXXX-XXXX` key, opens an **order ticket**, and promotes the next
+   queued buyer automatically.
+7. The buyer's checkout polls `/api/purchase/status` every 5 seconds. The key appears there and is
+   saved in `localStorage` for the dashboard.
+
+Each purchase gets a secret access token. Knowing the purchase UUID alone is not enough to read its
+status.
+
+### Upstash Redis / Vercel KV setup
+
+1. In the Vercel dashboard open **Storage → Marketplace** and add **Upstash Redis**.
+2. Connect it to the project. Vercel adds `KV_REST_API_URL` and `KV_REST_API_TOKEN`.
+3. Redeploy. The staff footer should show `storage: redis`.
+
+Without Redis the site falls back to `.data/purchases.json` locally and in-memory storage on Vercel.
+In-memory storage does not survive serverless invocations, so Redis is required in production.
+
+---
+
+## Order tickets
+
+Approving a payment opens a private ticket with a random 32-character token.
+
+- Buyer page: `/ticket/<token>` — messages, order details and downloadable staff attachments
+- Staff: `/admin → Tickets` — inbox, reply, close/reopen, upload `.jar` (max 25 MB)
+- Uploads go to Vercel Blob when `BLOB_READ_WRITE_TOKEN` is set, otherwise to `.data/uploads` locally
+- Downloads are proxied through the API and require either the buyer ticket token or an admin session
+
+Ticket pages are `noindex`, excluded from `robots.txt` and served with `no-store`.
+
+---
+
+## Staff desk
+
+- URL: `/admin`
+- Password: `ADMIN_PASSWORD` from the environment (never shipped to the browser)
+- Session: signed HMAC cookie with an expiry, `httpOnly`, `sameSite=strict`, `secure` in production
+- **Payments**: active slot, FIFO queue, approve/reject, explorer links, key and ticket creation
+- **Tickets**: reply, attach builds, close/reopen
+- **Site content**: announcement banner, checkout open/paused switch, changelog publishing
+- Auto-refreshes every 10 seconds; `noindex` and disallowed in `robots.txt`
+
+### Password cooldown
+
+- 5 wrong passwords from one IP → **10-minute cooldown**
+- Additional per-minute and per-hour limits slow repeated guessing
+- A correct password clears the failure counter
+- Error responses stay generic and never reveal whether a password or secret is configured
+
+The cooldown is stored in Redis when configured, with an in-memory fallback for local development.
+For a production site with multiple serverless instances, connect Redis so the lockout is shared.
+
+---
+
+## License dashboard
+
+`/dashboard` accepts any key in the format `XXXX-XXXX-XXXX-XXXX`:
+
+- uppercase letters and digits only
+- exactly three hyphens
+- placeholder shown in the field: `XXXX-XXXX-XXXX-XXXX`
+
+Validation is **client-side and format-only**. This is a UX gate, not DRM: it is intentionally
+simple so any key the team hands out works. The dashboard offers:
+
+- direct download of `public/downloads/yart-client-0.1.0.jar`
+- SHA-256 copy button (`43A3DF75…37B0E5`)
+- Yart+ status and an **Open your order ticket** link after a purchase is approved
+- live changelog from the staff desk, install steps, Discord and support links
+
+Yart+ keys are not typed in manually. The checkout saves the approved key in the browser and the
+dashboard looks it up server-side to unlock the ticket link.
+
+The JAR is served from this site. Replace `public/downloads/yart-client-0.1.0.jar` and update
+`site.version`, `site.fileSize` and `site.sha256` in `lib/config.ts` when you ship a new build.
+
+---
+
+## Security
+
+- Admin password and `ADMIN_SECRET` are read only on the server. No admin secret is bundled into
+  client JavaScript.
+- Sessions are HMAC-signed and expire. Tampered or expired cookies are rejected.
+- Password comparison is constant-time; wrong passwords trigger the cooldown above.
+- All state-changing API routes reject cross-site origins and require JSON bodies.
+- Purchase status requires the purchase UUID **and** its secret access token.
+- Ticket access requires the random ticket token. Admin routes require a valid session.
+- Every API route is rate-limited by IP (Redis-backed when configured).
+- Uploads are limited to `.jar` zip archives, 25 MB, and are served with `nosniff` and an attachment
+  disposition.
+- Security headers include CSP, HSTS, `X-Frame-Options: DENY`, `nosniff`, a strict referrer policy,
+  Permissions Policy and cross-origin isolation.
+- `/admin`, `/ticket/*` and all APIs are `noindex`; admin and ticket responses are `no-store`.
+- LICENSE: the dashboard format check is not proof of purchase. Treat it as convenience only.
+
+Rotate `ADMIN_PASSWORD` and `ADMIN_SECRET` before going live, and never commit `.env.local`.
+
+---
+
+## Deploying to Vercel
+
+1. Push the `yart-site` folder to a Git repository (the folder itself is the project root).
+2. Import the repo in Vercel. The framework preset is detected as Next.js.
+3. Add the environment variables from the table above.
+4. Connect Upstash Redis for persistent purchases, tickets, content and rate limits.
+5. Connect a Vercel Blob store if staff should upload jars on the deployed site.
+6. Deploy, then set `NEXT_PUBLIC_SITE_URL` to the production domain and redeploy so metadata,
+   `robots.txt`, `sitemap.xml` and origin checks use the right host.
+
+`next.config.mjs` pins the Turbopack root to the project directory and defines the security headers.
+
+---
+
+## Project layout
+
+```
+yart-site/
+├─ app/
+│  ├─ (site)/               # marketing routes with nav + footer
+│  │  ├─ page.tsx           # landing page
+│  │  └─ store/page.tsx     # Yart+ checkout page
+│  ├─ dashboard/page.tsx    # license gate + dashboard
+│  ├─ admin/page.tsx        # staff desk
+│  ├─ ticket/[token]/       # buyer order ticket
+│  ├─ api/
+│  │  ├─ purchase/          # create purchase + status polling
+│  │  ├─ tickets/[token]/   # buyer messages + file downloads
+│  │  ├─ account/           # Yart+ key lookup
+│  │  ├─ content/           # public changelog + announcement
+│  │  └─ admin/             # login, purchases, tickets, content, uploads
+│  ├─ globals.css           # full design system
+│  ├─ layout.tsx            # fonts, metadata, snow, scroll reveal
+│  ├─ robots.ts / sitemap.ts / manifest.ts
+│  └─ not-found.tsx
+├─ components/              # nav, footer, gallery, checkout, dashboard, admin, tickets…
+├─ lib/                     # config, license, txid, store, auth, security, files, format, types
+├─ public/
+│  ├─ assets/               # logo, screenshots, showcase video + poster, icon
+│  └─ downloads/            # yart-client-0.1.0.jar
+└─ .data/                   # local storage + uploads (git-ignored)
+```
+
+---
+
+## Design notes
+
+- Midnight purple + ice blue palette, aurora background, canvas snowfall
+- Real ClickGUI screenshot in the hero, cut out with transparent rounded corners
+- Glass cards, Sora / Manrope / JetBrains Mono via `next/font`
+- Light-string hero, snow hills, hover-to-open advent doors, interactive GUI gallery
+- Scroll-reveal animations with a `prefers-reduced-motion` fallback
+- Fully responsive down to small phones; the mobile menu is a full-screen overlay

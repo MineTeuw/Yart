@@ -1,0 +1,1149 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  BadgeCheck,
+  BookOpen,
+  CheckCircle2,
+  Clock3,
+  Copy,
+  Download,
+  ExternalLink,
+  FileUp,
+  Loader2,
+  LogOut,
+  Megaphone,
+  MessageCircle,
+  MessageSquare,
+  RefreshCw,
+  ShieldCheck,
+  Snowflake,
+  Sparkles,
+  Trash2,
+  XCircle,
+} from "lucide-react";
+import { Brand } from "./Logo";
+import { site } from "@/lib/config";
+import { explorerUrl, minutesLeft, shortTxid, timeAgo } from "@/lib/format";
+import type {
+  ChangelogEntry,
+  PublicTicket,
+  Purchase,
+  SiteSettings,
+  TicketFileMeta,
+} from "@/lib/types";
+
+type Tab = "payments" | "tickets" | "content";
+
+interface AdminData {
+  activeId: string | null;
+  activePurchase: Purchase | null;
+  queue: string[];
+  purchases: Purchase[];
+  mode: "redis" | "file" | "memory";
+}
+
+interface TicketSummary {
+  id: string;
+  subject: string;
+  status: "open" | "closed";
+  createdAt: number;
+  updatedAt: number;
+  messageCount: number;
+  files: TicketFileMeta[];
+  lastMessage: string;
+  order: {
+    id: string;
+    coin: string;
+    contact?: string;
+    plusKey?: string;
+    createdAt: number;
+  } | null;
+}
+
+interface AdminTicketView {
+  ticket: PublicTicket;
+  order: Purchase | null;
+}
+
+interface ContentData {
+  changelog: ChangelogEntry[];
+  settings: SiteSettings;
+}
+
+const authorLabel: Record<string, string> = {
+  admin: "You (staff)",
+  buyer: "Buyer",
+  system: "System",
+};
+
+function fileKb(size: number): string {
+  if (size < 1024) return `${size} B`;
+  if (size < 1024 * 1024) return `${Math.max(1, Math.round(size / 1024))} KB`;
+  return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export default function AdminClient() {
+  const [authed, setAuthed] = useState<boolean | null>(null);
+  const [password, setPassword] = useState("");
+  const [loginError, setLoginError] = useState("");
+  const [loggingIn, setLoggingIn] = useState(false);
+
+  const [tab, setTab] = useState<Tab>("payments");
+  const [data, setData] = useState<AdminData | null>(null);
+  const [note, setNote] = useState("");
+  const [actionId, setActionId] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [copied, setCopied] = useState("");
+
+  const [tickets, setTickets] = useState<TicketSummary[]>([]);
+  const [selectedTicket, setSelectedTicket] = useState<AdminTicketView | null>(null);
+  const [ticketDraft, setTicketDraft] = useState("");
+  const [ticketBusy, setTicketBusy] = useState(false);
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [uploading, setUploading] = useState(false);
+
+  const [content, setContent] = useState<ContentData | null>(null);
+  const [announcement, setAnnouncement] = useState("");
+  const [announcementEnabled, setAnnouncementEnabled] = useState(false);
+  const [checkoutOpen, setCheckoutOpen] = useState(true);
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [entryVersion, setEntryVersion] = useState("");
+  const [entryTitle, setEntryTitle] = useState("");
+  const [entryDate, setEntryDate] = useState("");
+  const [entryBody, setEntryBody] = useState("");
+  const [savingEntry, setSavingEntry] = useState(false);
+
+  const loadPayments = useCallback(async () => {
+    try {
+      const response = await fetch("/api/admin/purchases", { cache: "no-store" });
+      if (response.status === 401) {
+        setAuthed(false);
+        return;
+      }
+      const payload = await response.json();
+      if (payload.ok) {
+        setData(payload as AdminData);
+        setAuthed(true);
+      } else {
+        setError(payload.error || "Could not load purchases.");
+      }
+    } catch {
+      setError("Could not reach the admin API.");
+    }
+  }, []);
+
+  const loadTickets = useCallback(async () => {
+    try {
+      const response = await fetch("/api/admin/tickets", { cache: "no-store" });
+      if (response.status === 401) {
+        setAuthed(false);
+        return;
+      }
+      const payload = await response.json();
+      if (payload.ok) setTickets(payload.tickets as TicketSummary[]);
+    } catch {
+      setError("Could not reach the ticket API.");
+    }
+  }, []);
+
+  const loadContent = useCallback(async () => {
+    try {
+      const response = await fetch("/api/admin/content", { cache: "no-store" });
+      if (response.status === 401) {
+        setAuthed(false);
+        return;
+      }
+      const payload = await response.json();
+      if (payload.ok) {
+        const next: ContentData = { changelog: payload.changelog, settings: payload.settings };
+        setContent(next);
+        setAnnouncement(next.settings.announcement || "");
+        setAnnouncementEnabled(Boolean(next.settings.announcementEnabled));
+        setCheckoutOpen(next.settings.checkoutOpen !== false);
+      }
+    } catch {
+      setError("Could not reach the content API.");
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadPayments();
+  }, [loadPayments]);
+
+  useEffect(() => {
+    if (!authed) return;
+    const timer = window.setInterval(() => {
+      if (tab === "payments") void loadPayments();
+      if (tab === "tickets") void loadTickets();
+    }, 10_000);
+    return () => window.clearInterval(timer);
+  }, [authed, tab, loadPayments, loadTickets]);
+
+  useEffect(() => {
+    if (!authed) return;
+    if (tab === "tickets") void loadTickets();
+    if (tab === "content") void loadContent();
+  }, [authed, tab, loadTickets, loadContent]);
+
+  const login = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setLoggingIn(true);
+    setLoginError("");
+    try {
+      const response = await fetch("/api/admin/login", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ password }),
+      });
+      const payload = await response.json();
+      if (!response.ok || !payload.ok) {
+        setLoginError(payload.error || "Wrong password.");
+        return;
+      }
+      setPassword("");
+      await loadPayments();
+    } catch {
+      setLoginError("Could not reach the admin API.");
+    } finally {
+      setLoggingIn(false);
+    }
+  };
+
+  const logout = async () => {
+    await fetch("/api/admin/login", { method: "DELETE" });
+    setAuthed(false);
+    setData(null);
+    setTickets([]);
+    setSelectedTicket(null);
+    setContent(null);
+  };
+
+  const flash = (message: string) => {
+    setNotice(message);
+    window.setTimeout(() => setNotice(""), 2600);
+  };
+
+  const review = async (id: string, action: "approve" | "reject") => {
+    setActionId(id);
+    setError("");
+    try {
+      const response = await fetch("/api/admin/purchases", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id, action, note }),
+      });
+      const payload = await response.json();
+      if (!response.ok || !payload.ok) {
+        setError(payload.error || "Could not update that purchase.");
+        return;
+      }
+      setNote("");
+      flash(action === "approve" ? "Purchase approved and ticket opened." : "Purchase rejected.");
+      await Promise.all([loadPayments(), loadTickets()]);
+    } catch {
+      setError("Could not reach the admin API.");
+    } finally {
+      setActionId("");
+    }
+  };
+
+  const copy = async (value: string, key: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(key);
+      window.setTimeout(() => setCopied(""), 1600);
+    } catch {
+      // Ignore clipboard failures.
+    }
+  };
+
+  const openTicket = useCallback(async (id: string) => {
+    setTab("tickets");
+    setTicketBusy(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/admin/tickets/${id}`, { cache: "no-store" });
+      const payload = await response.json();
+      if (!response.ok || !payload.ok) {
+        setError(payload.error || "Could not open that ticket.");
+        return;
+      }
+      setSelectedTicket({ ticket: payload.ticket as PublicTicket, order: payload.order as Purchase | null });
+    } catch {
+      setError("Could not reach the ticket API.");
+    } finally {
+      setTicketBusy(false);
+    }
+  }, []);
+
+  const sendTicketMessage = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!selectedTicket || !ticketDraft.trim()) return;
+    setTicketBusy(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/admin/tickets/${selectedTicket.ticket.id}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ message: ticketDraft }),
+      });
+      const payload = await response.json();
+      if (!response.ok || !payload.ok) {
+        setError(payload.error || "Could not send that message.");
+        return;
+      }
+      setSelectedTicket({ ticket: payload.ticket as PublicTicket, order: payload.order as Purchase | null });
+      setTicketDraft("");
+      await loadTickets();
+    } catch {
+      setError("Could not reach the ticket API.");
+    } finally {
+      setTicketBusy(false);
+    }
+  };
+
+  const setTicketStatus = async (status: "open" | "closed") => {
+    if (!selectedTicket) return;
+    setTicketBusy(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/admin/tickets/${selectedTicket.ticket.id}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      const payload = await response.json();
+      if (!response.ok || !payload.ok) {
+        setError(payload.error || "Could not update the ticket.");
+        return;
+      }
+      setSelectedTicket({ ticket: payload.ticket as PublicTicket, order: payload.order as Purchase | null });
+      await loadTickets();
+      flash(status === "closed" ? "Ticket closed." : "Ticket reopened.");
+    } catch {
+      setError("Could not reach the ticket API.");
+    } finally {
+      setTicketBusy(false);
+    }
+  };
+
+  const uploadJar = async () => {
+    if (!selectedTicket || !uploadFile) return;
+    setUploading(true);
+    setError("");
+    try {
+      const form = new FormData();
+      form.append("file", uploadFile);
+      const response = await fetch(`/api/admin/tickets/${selectedTicket.ticket.id}/files`, {
+        method: "POST",
+        body: form,
+      });
+      const payload = await response.json();
+      if (!response.ok || !payload.ok) {
+        setError(payload.error || "Could not upload that jar.");
+        return;
+      }
+      setUploadFile(null);
+      flash("Jar attached to the ticket.");
+      await openTicket(selectedTicket.ticket.id);
+      await loadTickets();
+    } catch {
+      setError("Could not upload that jar.");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const saveSettings = async () => {
+    setSavingSettings(true);
+    setError("");
+    try {
+      const response = await fetch("/api/admin/content", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          action: "updateSettings",
+          announcement,
+          announcementEnabled,
+          checkoutOpen,
+        }),
+      });
+      const payload = await response.json();
+      if (!response.ok || !payload.ok) {
+        setError(payload.error || "Could not save settings.");
+        return;
+      }
+      flash("Site settings saved.");
+      await loadContent();
+    } catch {
+      setError("Could not save settings.");
+    } finally {
+      setSavingSettings(false);
+    }
+  };
+
+  const addEntry = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setSavingEntry(true);
+    setError("");
+    try {
+      const response = await fetch("/api/admin/content", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          action: "addChangelog",
+          version: entryVersion,
+          title: entryTitle,
+          date: entryDate,
+          body: entryBody,
+        }),
+      });
+      const payload = await response.json();
+      if (!response.ok || !payload.ok) {
+        setError(payload.error || "Could not add that changelog entry.");
+        return;
+      }
+      setEntryVersion("");
+      setEntryTitle("");
+      setEntryDate("");
+      setEntryBody("");
+      flash("Changelog entry published.");
+      await loadContent();
+    } catch {
+      setError("Could not add that changelog entry.");
+    } finally {
+      setSavingEntry(false);
+    }
+  };
+
+  const deleteEntry = async (id: string) => {
+    setError("");
+    try {
+      const response = await fetch("/api/admin/content", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "deleteChangelog", id }),
+      });
+      const payload = await response.json();
+      if (!response.ok || !payload.ok) {
+        setError(payload.error || "Could not delete that entry.");
+        return;
+      }
+      await loadContent();
+      flash("Changelog entry removed.");
+    } catch {
+      setError("Could not delete that entry.");
+    }
+  };
+
+  if (authed === null) {
+    return (
+      <div className="dash-loading">
+        <Loader2 size={30} className="spin" />
+        <span>Checking admin session…</span>
+      </div>
+    );
+  }
+
+  if (!authed) {
+    return (
+      <div className="admin-login-shell">
+        <Link href="/" className="login-back">
+          <ArrowLeft size={15} /> Back to site
+        </Link>
+        <form className="login-card glass admin-login" onSubmit={login}>
+          <div className="login-mark">
+            <ShieldCheck size={54} className="mint-icon" />
+          </div>
+          <span className="eyebrow">
+            <Snowflake size={12} /> Staff only
+          </span>
+          <h1>Staff desk.</h1>
+          <p className="login-copy">
+            Verify crypto payments, open order tickets, attach builds and publish site updates.
+          </p>
+          <label className="label" htmlFor="admin-password">
+            Admin password
+          </label>
+          <input
+            id="admin-password"
+            type="password"
+            className="input"
+            value={password}
+            onChange={(event) => {
+              setPassword(event.target.value);
+              setLoginError("");
+            }}
+            placeholder="••••••••"
+            autoComplete="current-password"
+            maxLength={256}
+          />
+          {loginError ? <p className="form-error">{loginError}</p> : null}
+          <button type="submit" className="btn btn-primary btn-lg" disabled={loggingIn}>
+            {loggingIn ? <Loader2 size={16} className="spin" /> : <ShieldCheck size={16} />}
+            {loggingIn ? "Checking…" : "Open staff desk"}
+          </button>
+          <p className="card-fine">
+            Sessions expire automatically. Repeated wrong passwords trigger a server-side cooldown.
+          </p>
+        </form>
+      </div>
+    );
+  }
+
+  const pending = data?.purchases.filter((purchase) => purchase.status === "pending") ?? [];
+  const queued = data?.purchases.filter((purchase) => purchase.status === "queued") ?? [];
+  const approved = data?.purchases.filter((purchase) => purchase.status === "approved") ?? [];
+  const rejected = data?.purchases.filter((purchase) => purchase.status === "rejected") ?? [];
+  const history =
+    data?.purchases.filter((purchase) => ["approved", "rejected", "expired"].includes(purchase.status)) ?? [];
+
+  return (
+    <div className="admin-shell">
+      <header className="dash-nav">
+        <Brand size={44} />
+        <div className="dash-nav-actions">
+          <Link href="/" className="btn btn-ghost btn-sm">
+            <ArrowLeft size={14} /> Back to site
+          </Link>
+          <a href={site.discord} target="_blank" rel="noreferrer" className="icon-btn" aria-label="Discord">
+            <MessageCircle size={17} />
+          </a>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => void logout()}>
+            <LogOut size={14} /> Log out
+          </button>
+        </div>
+      </header>
+
+      <main className="admin-main">
+        <section className="admin-head">
+          <div>
+            <span className="eyebrow">
+              <Snowflake size={12} /> Staff desk
+            </span>
+            <h1>Run the winter shop.</h1>
+            <p>Payments, order tickets, jars, announcements and the public changelog.</p>
+          </div>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => {
+              if (tab === "payments") void loadPayments();
+              if (tab === "tickets") void loadTickets();
+              if (tab === "content") void loadContent();
+            }}
+          >
+            <RefreshCw size={14} /> Refresh
+          </button>
+        </section>
+
+        <nav className="admin-tabs" aria-label="Staff sections">
+          <button
+            type="button"
+            className={tab === "payments" ? "is-active" : ""}
+            onClick={() => setTab("payments")}
+          >
+            <BadgeCheck size={15} /> Payments
+            {pending.length + queued.length ? <em>{pending.length + queued.length}</em> : null}
+          </button>
+          <button
+            type="button"
+            className={tab === "tickets" ? "is-active" : ""}
+            onClick={() => setTab("tickets")}
+          >
+            <MessageSquare size={15} /> Tickets
+            {tickets.filter((ticket) => ticket.status === "open").length ? (
+              <em>{tickets.filter((ticket) => ticket.status === "open").length}</em>
+            ) : null}
+          </button>
+          <button
+            type="button"
+            className={tab === "content" ? "is-active" : ""}
+            onClick={() => setTab("content")}
+          >
+            <Megaphone size={15} /> Site content
+          </button>
+        </nav>
+
+        {data?.mode !== "redis" ? (
+          <div className="admin-warning">
+            <AlertTriangle size={16} />
+            <span>
+              {data?.mode === "memory"
+                ? "In-memory storage is active. Configure Upstash Redis / Vercel KV so purchases, tickets and content survive serverless invocations."
+                : "Local file storage is active. Use Upstash Redis / Vercel KV on Vercel."}
+            </span>
+          </div>
+        ) : null}
+
+        {error ? <div className="admin-warning is-error">{error}</div> : null}
+        {notice ? <div className="admin-warning is-success">{notice}</div> : null}
+
+        {tab === "payments" ? (
+          <>
+            <div className="admin-stats">
+              <div className="admin-stat">
+                <span>Pending</span>
+                <strong>{pending.length}</strong>
+                <i className="stat-dot gold" />
+              </div>
+              <div className="admin-stat">
+                <span>In queue</span>
+                <strong>{queued.length}</strong>
+                <i className="stat-dot ice" />
+              </div>
+              <div className="admin-stat">
+                <span>Approved</span>
+                <strong>{approved.length}</strong>
+                <i className="stat-dot mint" />
+              </div>
+              <div className="admin-stat">
+                <span>Rejected</span>
+                <strong>{rejected.length}</strong>
+                <i className="stat-dot red" />
+              </div>
+            </div>
+
+            <div className="admin-grid">
+              <section className="dash-card admin-active">
+                <div className="card-heading">
+                  <div>
+                    <span className="eyebrow">Active slot</span>
+                    <h2>Currently verifying</h2>
+                  </div>
+                  <span className={`slot-pill ${data?.activePurchase ? "is-busy" : "is-open"}`}>
+                    <i />
+                    {data?.activePurchase ? "Locked" : "Open"}
+                  </span>
+                </div>
+
+                {data?.activePurchase ? (
+                  <>
+                    <div className="admin-purchase">
+                      <div className="admin-purchase-top">
+                        <span className="coin-chip">{data.activePurchase.coin.toUpperCase()}</span>
+                        <span className="badge badge-gold">
+                          <Clock3 size={12} /> {minutesLeft(data.activePurchase.expiresAt)} min left
+                        </span>
+                      </div>
+                      <div className="admin-txid">
+                        <code className="mono">{data.activePurchase.txid}</code>
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          onClick={() => void copy(data.activePurchase!.txid, data.activePurchase!.id)}
+                          aria-label="Copy transaction ID"
+                        >
+                          {copied === data.activePurchase.id ? <CheckCircle2 size={15} /> : <Copy size={15} />}
+                        </button>
+                      </div>
+                      <div className="admin-purchase-meta">
+                        <span>Submitted {timeAgo(data.activePurchase.createdAt)}</span>
+                        {data.activePurchase.contact ? (
+                          <span>Contact: {data.activePurchase.contact}</span>
+                        ) : null}
+                        {explorerUrl(data.activePurchase.coin, data.activePurchase.txid) ? (
+                          <a
+                            href={explorerUrl(data.activePurchase.coin, data.activePurchase.txid)!}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            Open explorer <ExternalLink size={12} />
+                          </a>
+                        ) : null}
+                      </div>
+                    </div>
+                    <label className="label" htmlFor="admin-note">
+                      Note (optional, shown to the buyer)
+                    </label>
+                    <input
+                      id="admin-note"
+                      className="input"
+                      value={note}
+                      onChange={(event) => setNote(event.target.value)}
+                      placeholder="Wrong network, txid not found, amount mismatch…"
+                      maxLength={200}
+                    />
+                    <div className="admin-actions">
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        disabled={actionId === data.activePurchase.id}
+                        onClick={() => void review(data.activePurchase!.id, "approve")}
+                      >
+                        {actionId === data.activePurchase.id ? (
+                          <Loader2 size={16} className="spin" />
+                        ) : (
+                          <BadgeCheck size={16} />
+                        )}
+                        Approve · issue key + ticket
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-danger"
+                        disabled={actionId === data.activePurchase.id}
+                        onClick={() => void review(data.activePurchase!.id, "reject")}
+                      >
+                        <XCircle size={16} /> Reject
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <div className="admin-empty">
+                    <Snowflake size={28} />
+                    <strong>The verification slot is open.</strong>
+                    <p>The next submitted payment will take it automatically.</p>
+                  </div>
+                )}
+              </section>
+
+              <section className="dash-card">
+                <div className="card-heading">
+                  <div>
+                    <span className="eyebrow">Waiting room</span>
+                    <h2>{queued.length} in line</h2>
+                  </div>
+                  <Clock3 size={20} className="card-heading-icon" />
+                </div>
+                {queued.length ? (
+                  <div className="admin-queue">
+                    {queued.map((purchase, index) => (
+                      <div className="admin-queue-item" key={purchase.id}>
+                        <span className="queue-position">#{index + 1}</span>
+                        <div>
+                          <strong>{purchase.coin.toUpperCase()}</strong>
+                          <code className="mono">{shortTxid(purchase.txid)}</code>
+                          <span>
+                            {purchase.contact || "No contact"} · {timeAgo(purchase.createdAt)}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          className="icon-btn danger"
+                          onClick={() => void review(purchase.id, "reject")}
+                          aria-label="Reject queued purchase"
+                        >
+                          <XCircle size={15} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="admin-muted">Nobody is waiting. The slot is clear.</p>
+                )}
+              </section>
+            </div>
+
+            <section className="dash-card admin-history">
+              <div className="card-heading">
+                <div>
+                  <span className="eyebrow">History</span>
+                  <h2>Past purchases</h2>
+                </div>
+                <span className="admin-muted">Auto-refreshes every 10s</span>
+              </div>
+              {history.length ? (
+                <div className="admin-table-wrap">
+                  <table className="admin-table">
+                    <thead>
+                      <tr>
+                        <th>Status</th>
+                        <th>Network</th>
+                        <th>Transaction</th>
+                        <th>Contact</th>
+                        <th>When</th>
+                        <th>Yart+ key / note</th>
+                        <th>Ticket</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {history.map((purchase) => (
+                        <tr key={purchase.id}>
+                          <td>
+                            <span className={`status-badge ${purchase.status}`}>{purchase.status}</span>
+                          </td>
+                          <td>{purchase.coin.toUpperCase()}</td>
+                          <td>
+                            <a
+                              href={explorerUrl(purchase.coin, purchase.txid) ?? "#"}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="mono table-link"
+                            >
+                              {shortTxid(purchase.txid, 8, 6)}
+                            </a>
+                          </td>
+                          <td>{purchase.contact || "—"}</td>
+                          <td>{new Date(purchase.createdAt).toLocaleString()}</td>
+                          <td>
+                            {purchase.plusKey ? (
+                              <span className="mono">{purchase.plusKey}</span>
+                            ) : (
+                              purchase.note || "—"
+                            )}
+                          </td>
+                          <td>
+                            {purchase.ticketId ? (
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                onClick={() => void openTicket(purchase.ticketId!)}
+                              >
+                                <MessageSquare size={13} /> Open
+                              </button>
+                            ) : (
+                              <span className="admin-muted">—</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="admin-muted">No completed purchases yet.</p>
+              )}
+            </section>
+          </>
+        ) : null}
+
+        {tab === "tickets" ? (
+          <div className="admin-ticket-grid">
+            <section className="dash-card admin-ticket-list">
+              <div className="card-heading">
+                <div>
+                  <span className="eyebrow">Inbox</span>
+                  <h2>{tickets.length} tickets</h2>
+                </div>
+                <MessageSquare size={20} className="card-heading-icon" />
+              </div>
+              {tickets.length ? (
+                <div className="ticket-list">
+                  {tickets.map((ticket) => (
+                    <button
+                      key={ticket.id}
+                      type="button"
+                      className={`ticket-list-item ${selectedTicket?.ticket.id === ticket.id ? "is-active" : ""}`}
+                      onClick={() => void openTicket(ticket.id)}
+                    >
+                      <span className={`ticket-dot ${ticket.status}`} />
+                      <span className="ticket-list-copy">
+                        <strong>{ticket.subject}</strong>
+                        <span>{ticket.lastMessage || "No messages yet."}</span>
+                        <em>
+                          {ticket.order?.coin.toUpperCase() ?? "Order"} · {timeAgo(ticket.updatedAt)} ·{" "}
+                          {ticket.messageCount} msg
+                        </em>
+                      </span>
+                      {ticket.files.length ? <span className="ticket-file-count">{ticket.files.length}</span> : null}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p className="admin-muted">No order tickets yet. Approving a payment opens one.</p>
+              )}
+            </section>
+
+            <section className="dash-card admin-ticket-view">
+              {selectedTicket ? (
+                <>
+                  <div className="card-heading">
+                    <div>
+                      <span className="eyebrow">
+                        <Snowflake size={11} /> {selectedTicket.ticket.status === "open" ? "Open ticket" : "Closed ticket"}
+                      </span>
+                      <h2>{selectedTicket.ticket.subject}</h2>
+                    </div>
+                    <div className="admin-actions-inline">
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        disabled={ticketBusy}
+                        onClick={() =>
+                          void setTicketStatus(selectedTicket.ticket.status === "open" ? "closed" : "open")
+                        }
+                      >
+                        {selectedTicket.ticket.status === "open" ? "Close ticket" : "Reopen ticket"}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => void openTicket(selectedTicket.ticket.id)}
+                      >
+                        <RefreshCw size={13} />
+                      </button>
+                    </div>
+                  </div>
+
+                  {selectedTicket.order ? (
+                    <div className="ticket-admin-order">
+                      <span className="coin-chip">{selectedTicket.order.coin.toUpperCase()}</span>
+                      {selectedTicket.order.plusKey ? (
+                        <span className="mono">{selectedTicket.order.plusKey}</span>
+                      ) : null}
+                      {selectedTicket.order.contact ? <span>{selectedTicket.order.contact}</span> : null}
+                      <a
+                        href={
+                          explorerUrl(selectedTicket.order.coin, selectedTicket.order.txid) ?? "#"
+                        }
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Explorer <ExternalLink size={11} />
+                      </a>
+                    </div>
+                  ) : null}
+
+                  <div className="ticket-messages admin-messages">
+                    {selectedTicket.ticket.messages.map((entry) => (
+                      <article className={`ticket-message is-${entry.author}`} key={entry.id}>
+                        <header>
+                          <strong>{authorLabel[entry.author] ?? entry.author}</strong>
+                          <time dateTime={new Date(entry.createdAt).toISOString()}>
+                            {new Date(entry.createdAt).toLocaleString()}
+                          </time>
+                        </header>
+                        <p>{entry.body}</p>
+                      </article>
+                    ))}
+                  </div>
+
+                  {selectedTicket.ticket.files.length ? (
+                    <div className="ticket-files">
+                      <span className="label">Attached builds</span>
+                      {selectedTicket.ticket.files.map((file) => (
+                        <a
+                          className="ticket-file"
+                          key={file.id}
+                          href={`/api/admin/tickets/${selectedTicket.ticket.id}/files/${file.id}`}
+                        >
+                          <span className="ticket-file-icon">
+                            <Download size={15} />
+                          </span>
+                          <span>
+                            <strong>{file.name}</strong>
+                            <em>{fileKb(file.size)} · {new Date(file.createdAt).toLocaleDateString()}</em>
+                          </span>
+                          <ArrowLeft size={14} className="rotate-180" />
+                        </a>
+                      ))}
+                    </div>
+                  ) : null}
+
+                  <form className="ticket-reply" onSubmit={sendTicketMessage}>
+                    <label className="label" htmlFor="admin-ticket-message">
+                      Reply to buyer
+                    </label>
+                    <textarea
+                      id="admin-ticket-message"
+                      className="input ticket-textarea"
+                      value={ticketDraft}
+                      onChange={(event) => setTicketDraft(event.target.value)}
+                      placeholder="Answer the buyer or describe the attached build…"
+                      maxLength={4000}
+                      rows={3}
+                    />
+                    <div className="ticket-reply-actions">
+                      <span className="ticket-hint">Buyer sees this instantly on their ticket page.</span>
+                      <button type="submit" className="btn btn-primary" disabled={ticketBusy || !ticketDraft.trim()}>
+                        {ticketBusy ? <Loader2 size={15} className="spin" /> : <MessageSquare size={15} />}
+                        Send
+                      </button>
+                    </div>
+                  </form>
+
+                  <div className="ticket-upload">
+                    <div>
+                      <span className="label">Attach a .jar build</span>
+                      <p className="admin-muted">
+                        Max 25 MB. The buyer can download it from their ticket page.
+                      </p>
+                    </div>
+                    <input
+                      type="file"
+                      accept=".jar,application/java-archive"
+                      onChange={(event) => setUploadFile(event.target.files?.[0] ?? null)}
+                      className="ticket-file-input"
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-gold btn-sm"
+                      disabled={!uploadFile || uploading}
+                      onClick={() => void uploadJar()}
+                    >
+                      {uploading ? <Loader2 size={14} className="spin" /> : <FileUp size={14} />}
+                      {uploading ? "Uploading…" : "Upload jar"}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <div className="admin-empty">
+                  <MessageSquare size={28} />
+                  <strong>Pick a ticket.</strong>
+                  <p>Select an order from the inbox to reply and attach builds.</p>
+                </div>
+              )}
+            </section>
+          </div>
+        ) : null}
+
+        {tab === "content" ? (
+          <div className="admin-content-grid">
+            <section className="dash-card">
+              <div className="card-heading">
+                <div>
+                  <span className="eyebrow">Announcements</span>
+                  <h2>Site banner &amp; checkout</h2>
+                </div>
+                <Megaphone size={20} className="card-heading-icon" />
+              </div>
+
+              <label className="label" htmlFor="announcement">
+                Announcement text
+              </label>
+              <textarea
+                id="announcement"
+                className="input ticket-textarea"
+                value={announcement}
+                onChange={(event) => setAnnouncement(event.target.value)}
+                placeholder="Snow event starts Friday. Yart+ keys are moving fast."
+                rows={3}
+                maxLength={240}
+              />
+              <label className="admin-check">
+                <input
+                  type="checkbox"
+                  checked={announcementEnabled}
+                  onChange={(event) => setAnnouncementEnabled(event.target.checked)}
+                />
+                <span>
+                  <strong>Show the announcement</strong>
+                  <em>Appears as a dismissible banner on every public page.</em>
+                </span>
+              </label>
+              <label className="admin-check">
+                <input
+                  type="checkbox"
+                  checked={checkoutOpen}
+                  onChange={(event) => setCheckoutOpen(event.target.checked)}
+                />
+                <span>
+                  <strong>Yart+ checkout is open</strong>
+                  <em>Turn off to pause new crypto orders without breaking the queue.</em>
+                </span>
+              </label>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={savingSettings}
+                onClick={() => void saveSettings()}
+              >
+                {savingSettings ? <Loader2 size={15} className="spin" /> : <CheckCircle2 size={15} />}
+                Save settings
+              </button>
+            </section>
+
+            <section className="dash-card">
+              <div className="card-heading">
+                <div>
+                  <span className="eyebrow">Changelog</span>
+                  <h2>Publish an update</h2>
+                </div>
+                <BookOpen size={20} className="card-heading-icon" />
+              </div>
+
+              <form className="admin-entry-form" onSubmit={addEntry}>
+                <div className="admin-entry-row">
+                  <div>
+                    <label className="label" htmlFor="entry-version">
+                      Version
+                    </label>
+                    <input
+                      id="entry-version"
+                      className="input"
+                      value={entryVersion}
+                      onChange={(event) => setEntryVersion(event.target.value)}
+                      placeholder="v0.2.0"
+                      maxLength={24}
+                    />
+                  </div>
+                  <div>
+                    <label className="label" htmlFor="entry-date">
+                      Date label
+                    </label>
+                    <input
+                      id="entry-date"
+                      className="input"
+                      value={entryDate}
+                      onChange={(event) => setEntryDate(event.target.value)}
+                      placeholder="Dec 2026"
+                      maxLength={40}
+                    />
+                  </div>
+                </div>
+                <label className="label" htmlFor="entry-title">
+                  Title
+                </label>
+                <input
+                  id="entry-title"
+                  className="input"
+                  value={entryTitle}
+                  onChange={(event) => setEntryTitle(event.target.value)}
+                  placeholder="Frostbite update"
+                  maxLength={80}
+                />
+                <label className="label" htmlFor="entry-body">
+                  What changed
+                </label>
+                <textarea
+                  id="entry-body"
+                  className="input ticket-textarea"
+                  value={entryBody}
+                  onChange={(event) => setEntryBody(event.target.value)}
+                  placeholder="New modules, fixes, performance work…"
+                  rows={3}
+                  maxLength={800}
+                />
+                <button type="submit" className="btn btn-gold" disabled={savingEntry}>
+                  {savingEntry ? <Loader2 size={15} className="spin" /> : <Sparkles size={15} />}
+                  Publish entry
+                </button>
+              </form>
+
+              <div className="admin-entry-list">
+                {content?.changelog.map((entry) => (
+                  <div className="admin-entry" key={entry.id}>
+                    <span className="update-version">{entry.version}</span>
+                    <div>
+                      <strong>{entry.title}</strong>
+                      <p>{entry.body}</p>
+                      <em>{entry.date}</em>
+                    </div>
+                    <button
+                      type="button"
+                      className="icon-btn danger"
+                      onClick={() => void deleteEntry(entry.id)}
+                      aria-label={`Delete ${entry.title}`}
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </section>
+          </div>
+        ) : null}
+
+        <p className="admin-foot">
+          <Snowflake size={13} /> {site.name} staff desk · {data?.purchases.length ?? 0} purchases ·{" "}
+          {tickets.length} tickets · storage: {data?.mode}
+        </p>
+      </main>
+    </div>
+  );
+}
