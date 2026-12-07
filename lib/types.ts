@@ -62,7 +62,10 @@ export interface TicketFile extends TicketFileMeta {
 
 export interface Ticket {
   id: string;
-  purchaseId: string;
+  /** Present for Yart+ order tickets, absent for free support tickets. */
+  purchaseId?: string;
+  /** Claimed account name for free support tickets. */
+  memberName?: string;
   token: string;
   status: TicketStatus;
   subject: string;
@@ -75,6 +78,7 @@ export interface Ticket {
 export interface PublicTicket {
   id: string;
   purchaseId?: string;
+  memberName?: string;
   status: TicketStatus;
   subject: string;
   createdAt: number;

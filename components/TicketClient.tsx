@@ -13,6 +13,7 @@ import {
   Snowflake,
 } from "lucide-react";
 import { Brand } from "./Logo";
+import { plusBuildName, site } from "@/lib/config";
 import type { PublicTicket, TicketFileMeta } from "@/lib/types";
 
 interface OrderSummary {
@@ -138,6 +139,7 @@ export default function TicketClient({ token }: { token: string }) {
   }
 
   const closed = ticket.status === "closed";
+  const isPlusOrder = Boolean(order && order.status === "approved");
 
   return (
     <div className="ticket-shell">
@@ -154,17 +156,42 @@ export default function TicketClient({ token }: { token: string }) {
         <section className="ticket-head">
           <div>
             <span className="eyebrow">
-              <Snowflake size={12} /> Order support
+              <Snowflake size={12} /> {order ? "Order support" : "Support ticket"}
             </span>
             <h1>{ticket.subject}</h1>
             <p>
-              Chat directly with the team. Attachments from staff appear here as downloadable jars.
+              {isPlusOrder
+                ? "Your build is ready below. If anything goes wrong, reply here and staff will help."
+                : "Chat directly with the team. Replies refresh automatically, so you can leave this page open."}
             </p>
           </div>
           <span className={`status-badge ${closed ? "rejected" : "approved"}`}>
             {closed ? "Closed" : "Open"}
           </span>
         </section>
+
+        {isPlusOrder ? (
+          <section className="dash-card ticket-build">
+            <span className="ticket-build-icon">
+              <Download size={22} />
+            </span>
+            <div className="ticket-build-copy">
+              <span className="eyebrow">Instant delivery</span>
+              <h2>Your Yart+ build is ready.</h2>
+              <p>Download it straight from this page. No redirects, no waiting for an upload.</p>
+            </div>
+            <a
+              href={site.downloadPath}
+              download={plusBuildName}
+              className="btn btn-gold btn-lg"
+            >
+              <Download size={17} /> Download your build
+            </a>
+            <span className="ticket-build-meta">
+              {plusBuildName} · {site.fileSize} · Fabric {site.minecraft}
+            </span>
+          </section>
+        ) : null}
 
         <div className="ticket-grid">
           <section className="dash-card ticket-chat">
@@ -233,8 +260,8 @@ export default function TicketClient({ token }: { token: string }) {
           <aside className="dash-card ticket-order">
             <div className="card-heading compact">
               <div>
-                <span className="eyebrow">Order</span>
-                <h3>Yart+ purchase</h3>
+                <span className="eyebrow">{order ? "Order" : "Ticket"}</span>
+                <h3>{order ? "Yart+ purchase" : "Support details"}</h3>
               </div>
               <BadgeCheck size={20} className="mint-icon" />
             </div>
@@ -262,8 +289,24 @@ export default function TicketClient({ token }: { token: string }) {
                 ) : null}
               </div>
             ) : (
-              <p className="admin-muted">Order details are unavailable.</p>
+              <div className="ticket-order-meta">
+                <div>
+                  <span>Name</span>
+                  <strong>{ticket.memberName ?? "Member"}</strong>
+                </div>
+                <div>
+                  <span>Opened</span>
+                  <strong>{new Date(ticket.createdAt).toLocaleDateString()}</strong>
+                </div>
+                <div>
+                  <span>Status</span>
+                  <strong>{closed ? "Closed" : "Open"}</strong>
+                </div>
+              </div>
             )}
+            <Link href="/dashboard" className="btn btn-ghost btn-sm btn-block ticket-order-link">
+              <Download size={14} /> Get the client from your dashboard
+            </Link>
           </aside>
         </div>
       </main>

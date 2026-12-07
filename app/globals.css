@@ -4154,6 +4154,103 @@ h4,
   overflow-wrap: anywhere;
 }
 
+.ticket-order-link {
+  margin-top: 14px;
+}
+
+/* Instant Yart+ build card on the ticket page */
+.ticket-build {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px 18px;
+  margin-bottom: 16px;
+  padding: 20px 22px;
+  border-color: rgba(251, 191, 36, 0.26);
+  background:
+    radial-gradient(120% 160% at 92% 0%, rgba(251, 191, 36, 0.14), transparent 62%),
+    linear-gradient(150deg, rgba(32, 28, 45, 0.82), rgba(11, 14, 28, 0.9));
+}
+
+.ticket-build-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  flex: 0 0 auto;
+  border-radius: 13px;
+  border: 1px solid rgba(251, 191, 36, 0.3);
+  background: rgba(251, 191, 36, 0.12);
+  color: #fde68a;
+}
+
+.ticket-build-copy {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.ticket-build h2 {
+  margin: 4px 0 4px;
+  font-size: 20px;
+}
+
+.ticket-build p {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.ticket-build-meta {
+  flex: 1 0 100%;
+  color: var(--muted-2);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.03em;
+}
+
+/* Support ticket form on the dashboard */
+.support-copy {
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.6;
+  margin: 2px 0 12px;
+}
+
+.support-form {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.support-form .input {
+  width: 100%;
+}
+
+.support-form .ticket-textarea {
+  min-height: 82px;
+  resize: vertical;
+}
+
+.support-form .btn {
+  margin-top: 2px;
+}
+
+.download-support {
+  margin-top: 12px;
+  color: var(--muted-2);
+  font-size: 10.5px;
+}
+
+.download-support a {
+  color: var(--purple-3);
+  font-weight: 700;
+}
+
+.download-support a:hover {
+  text-decoration: underline;
+}
+
 .ticket-missing {
   max-width: 520px;
   margin: 40px auto;

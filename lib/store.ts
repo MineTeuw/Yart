@@ -396,6 +396,7 @@ export function toPublicTicket(
   return {
     id: ticket.id,
     purchaseId: ticket.purchaseId,
+    ...(ticket.memberName ? { memberName: ticket.memberName } : {}),
     status: ticket.status,
     subject: ticket.subject,
     createdAt: ticket.createdAt,
@@ -604,7 +605,10 @@ export async function getTicketWithPurchase(
 ): Promise<{ ticket: Ticket; purchase: Purchase | null } | null> {
   const ticket = await getTicket(ticketId);
   if (!ticket) return null;
-  return { ticket, purchase: await getPurchase(ticket.purchaseId) };
+  return {
+    ticket,
+    purchase: ticket.purchaseId ? await getPurchase(ticket.purchaseId) : null,
+  };
 }
 
 export async function ensureTicketForPurchase(purchase: Purchase): Promise<Purchase> {
@@ -651,6 +655,21 @@ export async function getTicketByToken(token: string): Promise<Ticket | null> {
   );
 }
 
+async function saveNewTicket(ticket: Ticket): Promise<Ticket> {
+  if (redis) {
+    await Promise.all([
+      redis.set(ticketKey(ticket.id), JSON.stringify(ticket)),
+      redis.set(ticketTokenKey(ticket.token), ticket.id),
+      redis.sadd(TICKET_INDEX_KEY, ticket.id),
+    ]);
+  } else {
+    await withState((state) => {
+      state.tickets[ticket.id] = ticket;
+    });
+  }
+  return ticket;
+}
+
 export async function createTicketForPurchase(purchase: Purchase): Promise<Ticket> {
   const now = Date.now();
   const ticket: Ticket = {
@@ -665,24 +684,47 @@ export async function createTicketForPurchase(purchase: Purchase): Promise<Ticke
       {
         id: randomUUID(),
         author: "system",
-        body: "Payment verified. Your order ticket is open — an admin can attach your build and answer any questions here.",
+        body: "Payment verified. Your build is ready to download from this page. If anything goes wrong, reply here and staff will help.",
         createdAt: now,
       },
     ],
     files: [],
   };
-  if (redis) {
-    await Promise.all([
-      redis.set(ticketKey(ticket.id), JSON.stringify(ticket)),
-      redis.set(ticketTokenKey(ticket.token), ticket.id),
-      redis.sadd(TICKET_INDEX_KEY, ticket.id),
-    ]);
-  } else {
-    await withState((state) => {
-      state.tickets[ticket.id] = ticket;
-    });
-  }
-  return ticket;
+  return saveNewTicket(ticket);
+}
+
+export async function createSupportTicket(input: {
+  memberName: string;
+  subject: string;
+  message: string;
+}): Promise<Ticket> {
+  const now = Date.now();
+  const subject = input.subject.trim().slice(0, 100) || "Help request";
+  const ticket: Ticket = {
+    id: randomUUID(),
+    memberName: input.memberName,
+    token: makeToken(),
+    status: "open",
+    subject: `Support · ${input.memberName} · ${subject}`,
+    createdAt: now,
+    updatedAt: now,
+    messages: [
+      {
+        id: randomUUID(),
+        author: "system",
+        body: "Ticket opened. A staff member will reply here. You can keep the client downloaded from your dashboard while you wait.",
+        createdAt: now,
+      },
+      {
+        id: randomUUID(),
+        author: "buyer",
+        body: input.message.trim().slice(0, 4000),
+        createdAt: now + 1,
+      },
+    ],
+    files: [],
+  };
+  return saveNewTicket(ticket);
 }
 
 export async function addTicketMessage(

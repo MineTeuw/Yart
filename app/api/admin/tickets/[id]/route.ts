@@ -43,7 +43,7 @@ export async function GET(
     if (!ticket) {
       return NextResponse.json({ ok: false, error: "Ticket not found." }, { status: 404, headers: NO_STORE });
     }
-    const purchase = await getPurchaseById(ticket.purchaseId);
+    const purchase = ticket.purchaseId ? await getPurchaseById(ticket.purchaseId) : null;
     return NextResponse.json(
       {
         ok: true,
@@ -106,7 +106,7 @@ export async function POST(
       ticket = await updateTicketStatus(id, status, "admin");
     }
 
-    const purchase = await getPurchaseById(ticket.purchaseId);
+    const purchase = ticket.purchaseId ? await getPurchaseById(ticket.purchaseId) : null;
     return NextResponse.json(
       { ok: true, ticket: toPublicTicket(ticket, purchase), order: purchase },
       { headers: NO_STORE },

@@ -7,6 +7,10 @@ Deploys to Vercel as-is.
 - Landing page with the real ClickGUI screenshot, showcase video, GUI gallery, advent grid and FAQ
 - **Name-based dashboard**: claim a unique name once, get a numeric access key and skip the key form
 - **Yart+** checkout: $10 USD in Bitcoin, Ethereum, Litecoin or Solana, one buyer verified at a time
+- **Instant build delivery**: the client jar downloads from this site for free members and approved
+  Yart+ buyers, with no GitHub redirect and no waiting for a staff upload
+- **Support tickets**: both free and Yart+ members can open a ticket from the dashboard when a
+  download or launch goes wrong
 - Staff desk: approve payments, open **order tickets**, chat with the buyer, attach a `.jar`
 - Editable site announcement, checkout pause switch and public changelog
 - Server-side security: signed expiring sessions, password cooldown, rate limits, origin checks,
@@ -80,10 +84,14 @@ to override that address. The API rejects purchases when the checkout is paused 
    purchase is appended to a **FIFO queue** (45-minute expiry).
 5. In `/admin → Payments`, staff open the explorer link, verify the amount, then **Approve** or
    **Reject** with an optional note shown to the buyer.
-6. Approval generates a `YART-XXXX-XXXX-XXXX` key, opens an **order ticket**, and promotes the next
-   queued buyer automatically.
+6. Approval generates a `YART-XXXX-XXXX-XXXX` key, opens an **order ticket**, delivers the build
+   immediately on that ticket, and promotes the next queued buyer automatically.
 7. The buyer's checkout polls `/api/purchase/status` every 5 seconds. The key appears there and is
    saved in `localStorage` for the dashboard.
+
+The `.jar` is served from the site itself (`public/downloads/`), so the buyer never leaves for
+GitHub. The free download on the dashboard and the Yart+ download on the order ticket use the same
+file, but the Plus download is labelled `YartPlus-Build-v<version>.jar`.
 
 Each purchase gets a secret access token. Knowing the purchase UUID alone is not enough to read its
 status.
@@ -99,16 +107,19 @@ In-memory storage does not survive serverless invocations, so Redis is required 
 
 ---
 
-## Order tickets
+## Order and support tickets
 
 Approving a payment opens a private ticket with a random 32-character token.
 
-- Buyer page: `/ticket/<token>` — messages, order details and downloadable staff attachments
+- Buyer page: `/ticket/<token>` — messages, order details and an instant build download
+- Free members: **Dashboard → Something not working?** — opens a support ticket without a purchase
 - Staff: `/admin → Tickets` — inbox, reply, close/reopen, upload `.jar` (max 25 MB)
 - Uploads go to Vercel Blob when `BLOB_READ_WRITE_TOKEN` is set, otherwise to `.data/uploads` locally
 - Downloads are proxied through the API and require either the buyer ticket token or an admin session
 
-Ticket pages are `noindex`, excluded from `robots.txt` and served with `no-store`.
+Support tickets are tied to the claimed name and key, so the name cannot be spoofed and the sender
+still holds the ticket token for replies. Ticket pages are `noindex`, excluded from `robots.txt`
+and served with `no-store`.
 
 ---
 

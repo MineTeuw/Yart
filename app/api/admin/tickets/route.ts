@@ -19,7 +19,7 @@ export async function GET() {
       {
         ok: true,
         tickets: tickets.map((ticket) => {
-          const purchase = byId.get(ticket.purchaseId);
+          const purchase = ticket.purchaseId ? byId.get(ticket.purchaseId) : undefined;
           return {
             id: ticket.id,
             subject: ticket.subject,
@@ -27,6 +27,7 @@ export async function GET() {
             createdAt: ticket.createdAt,
             updatedAt: ticket.updatedAt,
             messageCount: ticket.messages.length,
+            memberName: ticket.memberName ?? null,
             files: ticket.files.map(({ id, name, size, createdAt }) => ({ id, name, size, createdAt })),
             lastMessage: ticket.messages[ticket.messages.length - 1]?.body ?? "",
             order: purchase

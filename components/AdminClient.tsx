@@ -52,6 +52,7 @@ interface TicketSummary {
   createdAt: number;
   updatedAt: number;
   messageCount: number;
+  memberName: string | null;
   files: TicketFileMeta[];
   lastMessage: string;
   order: {
@@ -832,8 +833,8 @@ export default function AdminClient() {
                         <strong>{ticket.subject}</strong>
                         <span>{ticket.lastMessage || "No messages yet."}</span>
                         <em>
-                          {ticket.order?.coin.toUpperCase() ?? "Order"} · {timeAgo(ticket.updatedAt)} ·{" "}
-                          {ticket.messageCount} msg
+                          {ticket.order?.coin.toUpperCase() ?? ticket.memberName ?? "Support"} ·{" "}
+                          {timeAgo(ticket.updatedAt)} · {ticket.messageCount} msg
                         </em>
                       </span>
                       {ticket.files.length ? <span className="ticket-file-count">{ticket.files.length}</span> : null}
@@ -841,7 +842,10 @@ export default function AdminClient() {
                   ))}
                 </div>
               ) : (
-                <p className="admin-muted">No order tickets yet. Approving a payment opens one.</p>
+                <p className="admin-muted">
+                  No tickets yet. Approving a payment opens an order ticket, and members can open
+                  support tickets from the dashboard.
+                </p>
               )}
             </section>
 
@@ -895,6 +899,13 @@ export default function AdminClient() {
                     </div>
                   ) : null}
 
+                  {!selectedTicket.order && selectedTicket.ticket.memberName ? (
+                    <div className="ticket-admin-order">
+                      <span className="coin-chip">Support</span>
+                      <span>{selectedTicket.ticket.memberName}</span>
+                    </div>
+                  ) : null}
+
                   <div className="ticket-messages admin-messages">
                     {selectedTicket.ticket.messages.map((entry) => (
                       <article className={`ticket-message is-${entry.author}`} key={entry.id}>
@@ -933,7 +944,7 @@ export default function AdminClient() {
 
                   <form className="ticket-reply" onSubmit={sendTicketMessage}>
                     <label className="label" htmlFor="admin-ticket-message">
-                      Reply to buyer
+                      Reply to member
                     </label>
                     <textarea
                       id="admin-ticket-message"

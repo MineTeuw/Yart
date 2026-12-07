@@ -47,6 +47,10 @@ export default function DashboardClient() {
   const [plusTicket, setPlusTicket] = useState<string | null>(null);
   const [copiedPlus, setCopiedPlus] = useState(false);
   const [changelog, setChangelog] = useState<ChangelogEntry[]>([]);
+  const [supportSubject, setSupportSubject] = useState("");
+  const [supportMessage, setSupportMessage] = useState("");
+  const [supportBusy, setSupportBusy] = useState(false);
+  const [supportError, setSupportError] = useState("");
 
   useEffect(() => {
     setMounted(true);
@@ -202,6 +206,41 @@ export default function DashboardClient() {
       window.setTimeout(() => setCopiedPlus(false), 1800);
     } catch {
       // The key is visible on screen if the clipboard is unavailable.
+    }
+  };
+
+  const openSupportTicket = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!account || supportBusy) return;
+    setSupportError("");
+
+    if (supportMessage.trim().length < 5) {
+      setSupportError("Describe what went wrong in a little more detail.");
+      return;
+    }
+
+    setSupportBusy(true);
+    try {
+      const response = await fetch("/api/support", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          name: account.name,
+          key: account.key,
+          subject: supportSubject,
+          message: supportMessage,
+        }),
+      });
+      const payload = await response.json();
+      if (!response.ok || !payload.ok) {
+        setSupportError(payload.error || "Could not open a ticket right now.");
+        return;
+      }
+      window.location.assign(`/ticket/${payload.token}`);
+    } catch {
+      setSupportError("Could not reach the ticket service. Try again.");
+    } finally {
+      setSupportBusy(false);
     }
   };
 
@@ -419,13 +458,21 @@ export default function DashboardClient() {
               </div>
 
               <div className="download-actions">
-                <a href={site.downloadPath} download className="btn btn-primary btn-lg">
+                <a
+                  href={site.downloadPath}
+                  download={`Yart-Client-v${site.version}.jar`}
+                  className="btn btn-primary btn-lg"
+                >
                   <Download size={17} /> Download Yart Client
                 </a>
                 <span className="download-note">
                   <ShieldCheck size={14} /> Served directly from this site.
                 </span>
               </div>
+              <p className="download-support">
+                Something not working?{" "}
+                <a href="#support">Open a support ticket</a> and staff will help.
+              </p>
 
               <div className="sha-row">
                 <span className="mono">SHA-256</span>
@@ -608,6 +655,44 @@ export default function DashboardClient() {
                   </Link>
                 </>
               )}
+            </section>
+
+            <section className="dash-card support-card" id="support">
+              <div className="card-heading compact">
+                <div>
+                  <span className="eyebrow">Support</span>
+                  <h3>Something not working?</h3>
+                </div>
+                <MessageCircle size={20} className="card-heading-icon" />
+              </div>
+              <p className="support-copy">
+                Download failed, the client won&apos;t launch, or your Yart+ build is missing? Open
+                a ticket. Free and Yart+ members can both use this.
+              </p>
+              <form className="support-form" onSubmit={openSupportTicket}>
+                <input
+                  className="input"
+                  value={supportSubject}
+                  onChange={(event) => setSupportSubject(event.target.value)}
+                  placeholder="Subject (optional)"
+                  maxLength={100}
+                  aria-label="Ticket subject"
+                />
+                <textarea
+                  className="input ticket-textarea"
+                  value={supportMessage}
+                  onChange={(event) => setSupportMessage(event.target.value)}
+                  placeholder="Tell us what went wrong…"
+                  rows={3}
+                  maxLength={4000}
+                  aria-label="Ticket message"
+                />
+                {supportError ? <p className="form-error">{supportError}</p> : null}
+                <button type="submit" className="btn btn-primary btn-block" disabled={supportBusy}>
+                  {supportBusy ? <Loader2 size={15} className="spin" /> : <ArrowRight size={15} />}
+                  Open support ticket
+                </button>
+              </form>
             </section>
 
             <section className="dash-card help-card">

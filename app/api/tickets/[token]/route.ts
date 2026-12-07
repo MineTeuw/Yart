@@ -45,7 +45,7 @@ export async function GET(
         { status: 404, headers: NO_STORE },
       );
     }
-    const purchase = await getPurchaseById(ticket.purchaseId);
+    const purchase = ticket.purchaseId ? await getPurchaseById(ticket.purchaseId) : null;
     return NextResponse.json(
       { ok: true, ticket: toPublicTicket(ticket, purchase, { brandFiles: true }), order: publicOrder(purchase) },
       { headers: NO_STORE },
@@ -96,7 +96,7 @@ export async function POST(
       );
     }
     const updated = await addTicketMessage(ticket.id, "buyer", message);
-    const purchase = await getPurchaseById(updated.purchaseId);
+    const purchase = updated.purchaseId ? await getPurchaseById(updated.purchaseId) : null;
     return NextResponse.json(
       { ok: true, ticket: toPublicTicket(updated, purchase, { brandFiles: true }) },
       { headers: NO_STORE },

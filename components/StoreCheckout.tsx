@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   Clock3,
   Copy,
+  Download,
   Loader2,
   MessageCircle,
   Send,
@@ -17,7 +18,7 @@ import {
   Timer,
   XCircle,
 } from "lucide-react";
-import { checkoutDemo, coins, site } from "@/lib/config";
+import { checkoutDemo, coins, plusBuildName, site } from "@/lib/config";
 import type { PublicPurchase } from "@/lib/types";
 import { validateTxid } from "@/lib/txid";
 
@@ -274,7 +275,7 @@ export default function StoreCheckout() {
             <CheckCircle2 size={24} />
           </div>
           <h4>Payment approved. Welcome to Yart+.</h4>
-          <p>Your one-time Yart+ key is below. It is already saved in this browser.</p>
+          <p>Your one-time Yart+ key is below. It is already saved in this browser, and your build is ready to download.</p>
           <div className="plus-key-box">
             <span className="mono">{purchase.plusKey}</span>
             <button type="button" className="icon-btn" onClick={() => void copyPlus()} aria-label="Copy Yart+ key">
@@ -282,11 +283,14 @@ export default function StoreCheckout() {
             </button>
           </div>
           <div className="status-actions">
+            <a href={site.downloadPath} download={plusBuildName} className="btn btn-gold">
+              <Download size={15} /> Download your build
+            </a>
             <Link href="/dashboard" className="btn btn-primary">
               Open dashboard <ArrowRight size={15} />
             </Link>
             {purchase.ticketToken ? (
-              <Link href={`/ticket/${purchase.ticketToken}`} className="btn btn-gold">
+              <Link href={`/ticket/${purchase.ticketToken}`} className="btn btn-ghost">
                 <MessageCircle size={15} /> Open order ticket
               </Link>
             ) : null}
