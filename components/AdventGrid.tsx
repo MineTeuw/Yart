@@ -26,7 +26,7 @@ const gifts = [
   { day: 9, title: "Friends", text: "Never hit a friend again, on any module.", icon: Users },
   { day: 10, title: "Atmosphere", text: "Snow, ash, petals and more.", icon: CloudSnow },
   { day: 11, title: "Weather", text: "Clear skies on command.", icon: CloudSun },
-  { day: 12, title: "Discord Presence", text: "Show you're playing with Yart.", icon: MessageCircle },
+  { day: 12, title: "Rich Presence", text: "Show you're playing with Yart.", icon: MessageCircle },
 ];
 
 export default function AdventGrid() {

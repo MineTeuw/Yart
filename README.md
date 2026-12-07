@@ -6,7 +6,7 @@ Deploys to Vercel as-is.
 
 - Landing page with the real ClickGUI screenshot, showcase video, GUI gallery, advent grid and FAQ
 - **Name-based dashboard**: claim a unique name once, get a numeric access key and skip the key form
-- **Yart+** checkout: $10 USD in Litecoin (more networks coming), one buyer verified at a time
+- **Yart+** checkout: $10 USD in Bitcoin, Ethereum, Litecoin or Solana, one buyer verified at a time
 - Staff desk: approve payments, open **order tickets**, chat with the buyer, attach a `.jar`
 - Editable site announcement, checkout pause switch and public changelog
 - Server-side security: signed expiring sessions, password cooldown, rate limits, origin checks,
@@ -25,10 +25,10 @@ npm run dev
 
 Open <http://localhost:3000>.
 
-The repo is production-ready: Litecoin checkout uses the live address built into `lib/config.ts`,
-demo mode is off, and the rest of the crypto networks stay disabled until you add their addresses.
-Copy `.env.example` to `.env.local` to override the admin password or any address locally. The
-local admin password is set in `.env.local` — change it before deploying.
+The repo is production-ready: every crypto network uses the live address built into `lib/config.ts`,
+demo mode is off, and the admin password is read from the server environment. Copy `.env.example` to
+`.env.local` to override the admin password or any address locally. The local admin password is set
+in `.env.local` — change it before deploying.
 
 ### Scripts
 
@@ -49,10 +49,10 @@ Copy `.env.example` to `.env.local` and fill in the values. On Vercel, add the s
 | --- | --- | --- |
 | `NEXT_PUBLIC_SITE_URL` | Recommended | Canonical URL used for metadata, sitemap, robots and origin checks |
 | `SITE_ORIGIN` | No | Extra allowed origin(s) for previews, comma-separated |
-| `NEXT_PUBLIC_BTC_ADDRESS` | For BTC checkout | Bitcoin address shown on checkout |
-| `NEXT_PUBLIC_ETH_ADDRESS` | For ETH checkout | Ethereum mainnet address |
+| `NEXT_PUBLIC_BTC_ADDRESS` | No | Live Bitcoin address is built in; set this only to override it |
+| `NEXT_PUBLIC_ETH_ADDRESS` | No | Live Ethereum address is built in; set this only to override it |
 | `NEXT_PUBLIC_LTC_ADDRESS` | No | Live Litecoin address is built in; set this only to override it |
-| `NEXT_PUBLIC_SOL_ADDRESS` | For SOL checkout | Solana address |
+| `NEXT_PUBLIC_SOL_ADDRESS` | No | Live Solana address is built in; set this only to override it |
 | `NEXT_PUBLIC_CHECKOUT_DEMO` | No | `1` shows the preview-mode warning. Set `0` for production |
 | `ADMIN_PASSWORD` | **Yes** | Password for `/admin`. Server-side only |
 | `ADMIN_SECRET` | **Yes** | Long random value used to sign admin sessions. Changing it logs everyone out |
@@ -63,8 +63,8 @@ Copy `.env.example` to `.env.local` and fill in the values. On Vercel, add the s
 | `UPSTASH_REDIS_REST_TOKEN` | Alternative | Used if the `KV_*` names are absent |
 | `BLOB_READ_WRITE_TOKEN` | For ticket uploads on Vercel | Vercel Blob store token for `.jar` attachments |
 
-A coin with an empty address is disabled in the checkout UI. The API also rejects purchases for
-coins without an address and when the checkout is paused from the staff desk.
+All four networks are enabled by default using the addresses in `lib/config.ts`. Set an env var only
+to override that address. The API rejects purchases when the checkout is paused from the staff desk.
 
 ---
 
@@ -150,7 +150,7 @@ be claimed twice. The dashboard offers:
 - direct download of `public/downloads/yart-client-1.0.0.jar`
 - SHA-256 copy button (`43A3DF75…37B0E5`)
 - Yart+ status and an **Open your order ticket** link after a purchase is approved
-- live changelog from the staff desk, install steps, Discord and support links
+- live changelog from the staff desk, install steps and support links
 
 Yart+ keys are separate from the account key. After approval the checkout saves the Yart+ key, and
 the server looks it up to unlock Yart+ status and the order ticket link.

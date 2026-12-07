@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { MessageCircle, Snowflake } from "lucide-react";
+import { Snowflake } from "lucide-react";
 import { Brand } from "./Logo";
 import { site } from "@/lib/config";
 
@@ -36,9 +36,6 @@ export default function SiteFooter() {
             <h3>Community</h3>
             <Link href="/dashboard">Dashboard</Link>
             <Link href="/store">Buy Yart+</Link>
-            <a href={site.discord} target="_blank" rel="noreferrer">
-              Discord <MessageCircle size={13} />
-            </a>
             <Link href="/dashboard">Download client</Link>
           </div>
         </div>

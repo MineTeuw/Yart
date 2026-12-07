@@ -330,9 +330,6 @@ export default function DashboardClient() {
           </div>
 
           <div className="login-links">
-            <a href={site.discord} target="_blank" rel="noreferrer">
-              <MessageCircle size={14} /> Join the Discord
-            </a>
             <Link href="/store">
               <Gift size={14} /> Buy Yart+
             </Link>
@@ -354,9 +351,6 @@ export default function DashboardClient() {
           <Link href="/" className="btn btn-ghost btn-sm">
             <ArrowLeft size={14} /> Back to site
           </Link>
-          <a href={site.discord} target="_blank" rel="noreferrer" className="icon-btn" aria-label="Discord">
-            <MessageCircle size={17} />
-          </a>
           <button type="button" className="btn btn-ghost btn-sm" onClick={logout}>
             <LogOut size={14} /> Log out
           </button>
@@ -616,18 +610,6 @@ export default function DashboardClient() {
               )}
             </section>
 
-            <section className="dash-card discord-card">
-              <div className="discord-card-icon">
-                <MessageCircle size={22} />
-              </div>
-              <h3>Join the community.</h3>
-              <p>Tickets, configs, giveaways and the winter event. The fastest way to get help.</p>
-              <a href={site.discord} target="_blank" rel="noreferrer" className="btn btn-discord btn-block">
-                <MessageCircle size={16} /> Join Discord
-              </a>
-              <span className="discord-handle">{site.discordHandle}</span>
-            </section>
-
             <section className="dash-card help-card">
               <div className="help-row">
                 <Users size={18} />
@@ -637,9 +619,15 @@ export default function DashboardClient() {
                 </div>
               </div>
               <div className="help-links">
-                <a href={site.discord} target="_blank" rel="noreferrer">
-                  Discord support <ArrowRight size={13} />
-                </a>
+                {plusTicket ? (
+                  <Link href={`/ticket/${plusTicket}`}>
+                    Open your order ticket <ArrowRight size={13} />
+                  </Link>
+                ) : (
+                  <Link href="/store">
+                    Visit the store <ArrowRight size={13} />
+                  </Link>
+                )}
                 <Link href="/#faq">
                   Read the FAQ <ArrowRight size={13} />
                 </Link>

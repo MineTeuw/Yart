@@ -14,7 +14,6 @@ import {
   KeyRound,
   LayoutDashboard,
   MapPin,
-  MessageCircle,
   Play,
   Settings,
   ShieldCheck,
@@ -49,7 +48,7 @@ const categoryChips: Record<string, string[]> = {
   Visuals: ["Knife", "3D Character", "Atmosphere", "Emotes"],
   World: ["Gamma", "Weather"],
   Misc: ["Fast Place", "Auto Tool", "Freecam"],
-  Client: ["Friends", "Discord Presence", "HUD"],
+  Client: ["Friends", "Rich Presence", "HUD"],
   Friends: ["Middle Click", "Don't Attack"],
   Configs: ["Share Config", "Load Config"],
 };
@@ -118,7 +117,7 @@ export default function HomePage() {
                 <i />
               </span>
               <span>
-                Built for the community · <a href={site.discord} target="_blank" rel="noreferrer">discord.gg/yartclient</a>
+                Built for the community · Fabric {site.minecraft}
               </span>
             </div>
           </div>
@@ -220,13 +219,13 @@ export default function HomePage() {
 
             <article className="feature-cta glass" data-reveal>
               <span className="feature-cta-icon">
-                <MessageCircle size={22} />
+                <Download size={22} />
               </span>
-              <h3>The best module is the community.</h3>
-              <p>Configs, clips, tickets and the winter event. Come freeze with us.</p>
-              <a href={site.discord} target="_blank" rel="noreferrer" className="btn btn-discord btn-sm">
-                <MessageCircle size={14} /> Join Discord
-              </a>
+              <h3>Everything is waiting inside.</h3>
+              <p>Configs, clips and the winter event. Claim your name and grab the client.</p>
+              <Link href="/dashboard" className="btn btn-primary btn-sm">
+                <KeyRound size={14} /> Open dashboard
+              </Link>
             </article>
           </div>
         </div>
@@ -292,9 +291,9 @@ export default function HomePage() {
                   );
                 })}
               </div>
-              <a href={site.discord} target="_blank" rel="noreferrer" className="btn btn-ghost btn-block">
-                <MessageCircle size={15} /> More clips in Discord
-              </a>
+              <Link href="#gallery" className="btn btn-ghost btn-block">
+                <LayoutDashboard size={15} /> Open the GUI gallery
+              </Link>
             </aside>
           </div>
         </div>
@@ -354,7 +353,7 @@ export default function HomePage() {
                 <li><Check size={14} /> Full ClickGUI and HUD</li>
                 <li><Check size={14} /> Config codes</li>
                 <li><Check size={14} /> Direct client download</li>
-                <li><Check size={14} /> Discord community</li>
+                <li><Check size={14} /> Direct support tickets</li>
               </ul>
               <Link href="/dashboard" className="btn btn-ghost btn-block">
                 Open dashboard <ArrowRight size={15} />
@@ -441,17 +440,16 @@ export default function HomePage() {
           </div>
           <aside className="faq-side glass" data-reveal style={{ "--delay": "80ms" } as React.CSSProperties}>
             <span className="faq-side-icon">
-              <MessageCircle size={22} />
+              <KeyRound size={22} />
             </span>
             <h3>Still frozen?</h3>
             <p>
-              Open a ticket in the Discord. A human will help with keys, installs, payments or
-              configs.
+              Sign in, open your order ticket and the team will help with keys, installs, payments
+              or configs.
             </p>
-            <a href={site.discord} target="_blank" rel="noreferrer" className="btn btn-discord btn-block">
-              <MessageCircle size={16} /> Join Discord
-            </a>
-            <span className="discord-handle">{site.discordHandle}</span>
+            <Link href="/dashboard" className="btn btn-primary btn-block">
+              <KeyRound size={16} /> Open dashboard
+            </Link>
             <div className="faq-side-divider" />
             <div className="faq-side-mini">
               <BadgeCheck size={16} />
@@ -466,34 +464,6 @@ export default function HomePage() {
               <span>Yart+ is a one-time $10 upgrade</span>
             </div>
           </aside>
-        </div>
-      </section>
-
-      <section className="section discord-section">
-        <div className="container">
-          <div className="discord-cta glass" data-reveal>
-            <LightString count={16} />
-            <div className="discord-cta-glow" aria-hidden="true" />
-            <div className="discord-cta-content">
-              <span className="eyebrow">
-                <Snowflake size={12} /> The snow is better together
-              </span>
-              <h2>Join the Yart community.</h2>
-              <p>
-                Configs, clips, support tickets, giveaways and the winter event. Pull up a chair by
-                the fire.
-              </p>
-              <div className="discord-cta-actions">
-                <a href={site.discord} target="_blank" rel="noreferrer" className="btn btn-discord btn-lg">
-                  <MessageCircle size={18} /> Join Discord
-                </a>
-                <span className="mono">{site.discordHandle}</span>
-              </div>
-            </div>
-            <div className="discord-cta-mark" aria-hidden="true">
-              <MessageCircle size={88} />
-            </div>
-          </div>
         </div>
       </section>
     </>

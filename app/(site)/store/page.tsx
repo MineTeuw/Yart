@@ -1,7 +1,6 @@
 import Link from "next/link";
 import {
   ArrowLeft,
-  ArrowRight,
   BadgeCheck,
   Check,
   Clock3,
@@ -23,7 +22,7 @@ export const metadata = {
 
 const perks = [
   "Everything in Yart Client",
-  "Priority support in Discord",
+  "Priority support",
   "Priority verification",
   "Yart+ profile badge",
   "One-time Yart+ key",
@@ -31,7 +30,7 @@ const perks = [
 ];
 
 const steps = [
-  { icon: Gift, title: "Pick a network", text: "Litecoin is live now. BTC, ETH and SOL unlock as they are added." },
+  { icon: Gift, title: "Pick a network", text: "Bitcoin, Ethereum, Litecoin and Solana are live. Pick whichever is easiest." },
   { icon: ShieldCheck, title: "Send $10 worth", text: "Send the USD equivalent to the address shown. Fees are extra." },
   { icon: Snowflake, title: "Paste the txid", text: "Drop in the transaction ID so the team can verify it." },
   { icon: Clock3, title: "Wait your turn", text: "One payment is verified at a time. If someone is ahead, you queue." },
@@ -166,10 +165,7 @@ export default function StorePage() {
             <StoreCheckout />
             <div className="store-help">
               <MessageCircle size={16} />
-              <span>Payment trouble? Open a ticket in the Discord.</span>
-              <a href={site.discord} target="_blank" rel="noreferrer">
-                Get help <ArrowRight size={13} />
-              </a>
+              <span>Payment trouble? Your order ticket is the fastest way to reach the team.</span>
             </div>
           </div>
         </div>

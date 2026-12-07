@@ -10,7 +10,6 @@ import {
   CheckCircle2,
   Clock3,
   Copy,
-  ExternalLink,
   Loader2,
   MessageCircle,
   Send,
@@ -307,17 +306,12 @@ export default function StoreCheckout() {
           <p>
             {purchase.note
               ? purchase.note
-              : purchase.txid
-                ? "Double-check the transaction ID and network, then try again."
-                : "Please contact support in the Discord."}
+              : "Double-check the transaction ID and network, then try again."}
           </p>
           <div className="status-actions">
             <button type="button" className="btn btn-primary" onClick={reset}>
               Try again
             </button>
-            <a href={site.discord} target="_blank" rel="noreferrer" className="btn btn-discord">
-              <MessageCircle size={15} /> Discord support
-            </a>
           </div>
         </div>
       ) : null}
@@ -328,14 +322,11 @@ export default function StoreCheckout() {
             <Clock3 size={24} />
           </div>
           <h4>The verification window expired.</h4>
-          <p>Your payment was not confirmed in time. Submit the transaction ID again or open a ticket in the Discord.</p>
+          <p>Your payment was not confirmed in time. Submit the transaction ID again.</p>
           <div className="status-actions">
             <button type="button" className="btn btn-primary" onClick={reset}>
               Submit again
             </button>
-            <a href={site.discord} target="_blank" rel="noreferrer" className="btn btn-discord">
-              <MessageCircle size={15} /> Get help
-            </a>
           </div>
         </div>
       ) : null}
@@ -347,14 +338,9 @@ export default function StoreCheckout() {
           </div>
           <h4>Checkout is paused right now.</h4>
           <p>
-            New Yart+ orders are temporarily closed while the team works through the queue. Join
-            the Discord to know the moment it reopens.
+            New Yart+ orders are temporarily closed while the team works through the queue. Check
+            back shortly.
           </p>
-          <div className="status-actions">
-            <a href={site.discord} target="_blank" rel="noreferrer" className="btn btn-discord">
-              <MessageCircle size={15} /> Discord updates
-            </a>
-          </div>
         </div>
       ) : null}
 
@@ -419,13 +405,9 @@ export default function StoreCheckout() {
                 <div>
                   <strong>{selected.name} address is being finalized.</strong>
                   <p>
-                    Checkout for this network opens soon. Join the Discord to get the launch
-                    announcement and your Yart+ key.
+                    Checkout for this network opens soon. Pick another network or check back later.
                   </p>
                 </div>
-                <a href={site.discord} target="_blank" rel="noreferrer" className="btn btn-discord btn-sm">
-                  <MessageCircle size={14} /> Join Discord
-                </a>
               </div>
             )}
           </div>
@@ -446,10 +428,10 @@ export default function StoreCheckout() {
               className="input"
               value={contact}
               onChange={(event) => setContact(event.target.value)}
-              placeholder="Discord username (optional, so we can reach you)"
+              placeholder="Contact (optional, so we can reach you)"
               maxLength={80}
               disabled={!hasAddress || submitting}
-              aria-label="Discord username"
+              aria-label="Contact"
             />
             {error ? <p className="form-error">{error}</p> : null}
             <button
@@ -468,13 +450,6 @@ export default function StoreCheckout() {
           </>
         ) : null
       ) : null}
-
-      <div className="checkout-foot">
-        <a href={site.discord} target="_blank" rel="noreferrer">
-          <MessageCircle size={14} /> Need help? Open a ticket in Discord
-          <ExternalLink size={12} />
-        </a>
-      </div>
     </div>
   );
 }

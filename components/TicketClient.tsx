@@ -9,12 +9,10 @@ import {
   Download,
   Loader2,
   Lock,
-  MessageCircle,
   Send,
   Snowflake,
 } from "lucide-react";
 import { Brand } from "./Logo";
-import { site } from "@/lib/config";
 import type { PublicTicket, TicketFileMeta } from "@/lib/types";
 
 interface OrderSummary {
@@ -129,9 +127,6 @@ export default function TicketClient({ token }: { token: string }) {
             <h1>Ticket not available.</h1>
             <p>{error || "This link is invalid or the ticket no longer exists."}</p>
             <div className="status-actions">
-              <a href={site.discord} target="_blank" rel="noreferrer" className="btn btn-discord">
-                <MessageCircle size={15} /> Ask in Discord
-              </a>
               <Link href="/store" className="btn btn-ghost">
                 Back to store <ArrowRight size={14} />
               </Link>
@@ -152,9 +147,6 @@ export default function TicketClient({ token }: { token: string }) {
           <Link href="/dashboard" className="btn btn-ghost btn-sm">
             <ArrowLeft size={14} /> Dashboard
           </Link>
-          <a href={site.discord} target="_blank" rel="noreferrer" className="icon-btn" aria-label="Discord">
-            <MessageCircle size={17} />
-          </a>
         </div>
       </header>
 

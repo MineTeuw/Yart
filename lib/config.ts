@@ -17,8 +17,6 @@ export const site = {
   tagline: "Own the night. Rule the winter.",
   description:
     "A next-generation Minecraft client wrapped in a winter wonderland. 70+ modules, Fabric 1.21.11, and a community that never sleeps.",
-  discord: "https://discord.gg/yartclient",
-  discordHandle: "discord.gg/yartclient",
   downloadPath: "/downloads/yart-client-1.0.0.jar",
   version: "1.0.0",
   minecraft: "1.21.11",
@@ -36,7 +34,8 @@ export const coins: Coin[] = [
     symbol: "BTC",
     glyph: "₿",
     network: "Bitcoin",
-    address: process.env.NEXT_PUBLIC_BTC_ADDRESS ?? "",
+    address:
+      process.env.NEXT_PUBLIC_BTC_ADDRESS || "bc1qz4svnjym2pa829y39kxrupd8t8nggkw9jz5dlt",
     accent: "#f7931a",
     explorer: (txid) => `https://mempool.space/tx/${txid}`,
   },
@@ -46,7 +45,8 @@ export const coins: Coin[] = [
     symbol: "ETH",
     glyph: "Ξ",
     network: "ERC-20 / Mainnet",
-    address: process.env.NEXT_PUBLIC_ETH_ADDRESS ?? "",
+    address:
+      process.env.NEXT_PUBLIC_ETH_ADDRESS || "0xBAB4c7373130A6DA1e2dd88A34dafA043Ff59d10",
     accent: "#8c9eff",
     explorer: (txid) => `https://etherscan.io/tx/${txid}`,
   },
@@ -67,7 +67,8 @@ export const coins: Coin[] = [
     symbol: "SOL",
     glyph: "◎",
     network: "Solana",
-    address: process.env.NEXT_PUBLIC_SOL_ADDRESS ?? "",
+    address:
+      process.env.NEXT_PUBLIC_SOL_ADDRESS || "C1iqhkL3n3moMFfXEXVmggECtorsyE9xtRmgdreyDaXz",
     accent: "#14f195",
     explorer: (txid) => `https://solscan.io/tx/${txid}`,
   },
@@ -93,7 +94,7 @@ export const modules = [
   { name: "Visuals", count: 26, icon: "sparkles", blurb: "Knife, 3D characters, atmosphere, emotes and full color grading." },
   { name: "World", count: 2, icon: "globe", blurb: "Gamma that goes past vanilla and weather on your terms." },
   { name: "Misc", count: 7, icon: "ellipsis", blurb: "Fast place, auto tool, freecam, name protection and more." },
-  { name: "Client", count: 4, icon: "settings", blurb: "Friends, Discord presence, ClickGUI and a fully editable HUD." },
+  { name: "Client", count: 4, icon: "settings", blurb: "Friends, rich presence, ClickGUI and a fully editable HUD." },
   { name: "Friends", count: 0, icon: "users", blurb: "Middle-click to add. Never hit a friend again, on any module." },
   { name: "Configs", count: 0, icon: "folder", blurb: "Share your entire setup with a five-digit code in one click." },
 ];

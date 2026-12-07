@@ -16,7 +16,6 @@ import {
   Loader2,
   LogOut,
   Megaphone,
-  MessageCircle,
   MessageSquare,
   RefreshCw,
   ShieldCheck,
@@ -511,9 +510,6 @@ export default function AdminClient() {
           <Link href="/" className="btn btn-ghost btn-sm">
             <ArrowLeft size={14} /> Back to site
           </Link>
-          <a href={site.discord} target="_blank" rel="noreferrer" className="icon-btn" aria-label="Discord">
-            <MessageCircle size={17} />
-          </a>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => void logout()}>
             <LogOut size={14} /> Log out
           </button>

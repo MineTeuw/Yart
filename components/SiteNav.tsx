@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { LayoutDashboard, Menu, MessageCircle, Snowflake, X } from "lucide-react";
+import { LayoutDashboard, Menu, Snowflake, X } from "lucide-react";
 import { Brand } from "./Logo";
 import { site } from "@/lib/config";
 
@@ -47,16 +47,6 @@ export default function SiteNav() {
           </nav>
 
           <div className="nav-actions">
-            <a
-              href={site.discord}
-              target="_blank"
-              rel="noreferrer"
-              className="icon-btn discord-icon"
-              aria-label="Join the Yart Discord"
-              title="Join the Discord"
-            >
-              <MessageCircle size={17} />
-            </a>
             <Link href="/dashboard" className="btn btn-primary btn-sm nav-dashboard">
               <LayoutDashboard size={15} />
               Dashboard
@@ -98,9 +88,6 @@ export default function SiteNav() {
             <Link href="/dashboard" className="btn btn-primary" onClick={() => setOpen(false)}>
               <LayoutDashboard size={16} /> Open dashboard
             </Link>
-            <a href={site.discord} target="_blank" rel="noreferrer" className="btn btn-discord">
-              <MessageCircle size={16} /> Join Discord
-            </a>
           </div>
           <p className="mobile-menu-foot">
             <Snowflake size={13} /> Yart Client · v{site.version} · {site.minecraft}
