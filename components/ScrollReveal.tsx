@@ -1,11 +1,16 @@
 "use client";
 
 import { useEffect } from "react";
+import { usePathname } from "next/navigation";
 
 export default function ScrollReveal() {
+  const pathname = usePathname();
+
   useEffect(() => {
     document.body.classList.add("reveal-ready");
-    const elements = Array.from(document.querySelectorAll<HTMLElement>("[data-reveal]"));
+    const elements = Array.from(
+      document.querySelectorAll<HTMLElement>("[data-reveal]:not(.is-visible)"),
+    );
     if (!elements.length) return;
 
     const observer = new IntersectionObserver(
@@ -22,7 +27,7 @@ export default function ScrollReveal() {
 
     elements.forEach((element) => observer.observe(element));
     return () => observer.disconnect();
-  }, []);
+  }, [pathname]);
 
   return null;
 }

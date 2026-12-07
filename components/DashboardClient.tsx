@@ -14,6 +14,7 @@ import {
   Gift,
   HardDriveDownload,
   KeyRound,
+  Loader2,
   LogOut,
   MessageCircle,
   MonitorDown,
@@ -27,17 +28,20 @@ import {
 import { Brand, YartMark } from "./Logo";
 import CopyButton from "./CopyButton";
 import { modules, site } from "@/lib/config";
-import {
-  isValidLicense,
-  normalizeLicenseInput,
-} from "@/lib/license";
+import { isValidAccountName, normalizeAccountKey } from "@/lib/account";
 import type { ChangelogEntry } from "@/lib/types";
+
+type MemberSession = { name: string; key: string };
 
 export default function DashboardClient() {
   const [mounted, setMounted] = useState(false);
-  const [license, setLicense] = useState<string | null>(null);
-  const [input, setInput] = useState("");
-  const [error, setError] = useState("");
+  const [account, setAccount] = useState<MemberSession | null>(null);
+  const [nameInput, setNameInput] = useState("");
+  const [keyInput, setKeyInput] = useState("");
+  const [restoreMode, setRestoreMode] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [authError, setAuthError] = useState("");
+  const [justClaimed, setJustClaimed] = useState(false);
   const [shake, setShake] = useState(false);
   const [plusKey, setPlusKey] = useState<string | null>(null);
   const [plusTicket, setPlusTicket] = useState<string | null>(null);
@@ -46,16 +50,22 @@ export default function DashboardClient() {
 
   useEffect(() => {
     setMounted(true);
-    const storedLicense = localStorage.getItem("yart_license");
-    if (storedLicense && isValidLicense(storedLicense)) {
-      setLicense(storedLicense);
+
+    const storedAccount = localStorage.getItem("yart_account");
+    if (storedAccount) {
+      try {
+        const parsed = JSON.parse(storedAccount) as { name?: unknown; key?: unknown };
+        if (typeof parsed.name === "string" && typeof parsed.key === "string") {
+          setAccount({ name: parsed.name, key: normalizeAccountKey(parsed.key) });
+        }
+      } catch {
+        localStorage.removeItem("yart_account");
+      }
     }
+
     const storedPlus = (localStorage.getItem("yart_plus_key") || "").toUpperCase();
     if (storedPlus) {
       setPlusKey(storedPlus);
-      if (!storedLicense && isValidLicense(storedPlus)) {
-        setInput(storedPlus);
-      }
       void fetch("/api/account", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -88,28 +98,100 @@ export default function DashboardClient() {
       });
   }, []);
 
-  const login = (event: React.FormEvent) => {
+  const persistSession = (session: MemberSession) => {
+    localStorage.setItem("yart_account", JSON.stringify(session));
+    setAccount(session);
+  };
+
+  const claimName = async (event: React.FormEvent) => {
     event.preventDefault();
-    const value = normalizeLicenseInput(input);
-    if (!isValidLicense(value)) {
-      setError("Use the format XXXX-XXXX-XXXX-XXXX with uppercase letters and numbers.");
+    setAuthError("");
+    const name = nameInput.trim();
+    if (!isValidAccountName(name)) {
+      setAuthError("Pick a name with 3-20 letters, numbers or underscores.");
       setShake(true);
       window.setTimeout(() => setShake(false), 500);
       return;
     }
-    localStorage.setItem("yart_license", value);
-    setLicense(value);
-    setInput("");
-    setError("");
+
+    setBusy(true);
+    try {
+      const response = await fetch("/api/account/claim", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name }),
+      });
+      const payload = await response.json();
+      if (!response.ok || !payload?.ok) {
+        setAuthError(
+          typeof payload?.error === "string"
+            ? payload.error
+            : "Could not claim that name. Try again in a moment.",
+        );
+        setShake(true);
+        window.setTimeout(() => setShake(false), 500);
+        return;
+      }
+      persistSession({ name: payload.account.name, key: payload.account.key });
+      setNameInput("");
+      setJustClaimed(true);
+    } catch {
+      setAuthError("The site could not be reached. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const restoreAccount = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setAuthError("");
+    const name = nameInput.trim();
+    const key = normalizeAccountKey(keyInput);
+    if (!name || !key) {
+      setAuthError("Enter your claimed name and your key.");
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const response = await fetch("/api/account/login", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name, key }),
+      });
+      const payload = await response.json();
+      if (!response.ok || !payload?.ok) {
+        setAuthError(
+          typeof payload?.error === "string"
+            ? payload.error
+            : "That name and key do not match.",
+        );
+        setShake(true);
+        window.setTimeout(() => setShake(false), 500);
+        return;
+      }
+      persistSession({ name: payload.account.name, key: payload.account.key });
+      setNameInput("");
+      setKeyInput("");
+      setRestoreMode(false);
+    } catch {
+      setAuthError("The site could not be reached. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   const logout = () => {
-    localStorage.removeItem("yart_license");
+    localStorage.removeItem("yart_account");
     localStorage.removeItem("yart_plus_key");
-    setLicense(null);
+    setAccount(null);
     setPlusKey(null);
     setPlusTicket(null);
-    setInput("");
+    setNameInput("");
+    setKeyInput("");
+    setRestoreMode(false);
+    setAuthError("");
+    setJustClaimed(false);
   };
 
   const copyPlus = async () => {
@@ -132,7 +214,7 @@ export default function DashboardClient() {
     );
   }
 
-  if (!license) {
+  if (!account) {
     return (
       <div className="login-shell">
         <div className="login-aurora" aria-hidden="true" />
@@ -149,35 +231,91 @@ export default function DashboardClient() {
           <span className="eyebrow">
             <Snowflake size={12} /> Winter access
           </span>
-          <h1>Enter your license key.</h1>
+          <h1>{restoreMode ? "Welcome back." : "Pick a name. Get a key."}</h1>
           <p className="login-copy">
-            Your key unlocks the dashboard, the direct client download and your Yart+ benefits.
-            Enter it in the XXXX-XXXX-XXXX-XXXX format.
+            {restoreMode
+              ? "Enter the name you claimed and the numeric key you were given."
+              : "No key needed to start. Claim a name that is yours alone — nobody else can take it. We generate a random numeric key that works as your password and keep it in this browser."}
           </p>
 
-          <form onSubmit={login} className="login-form">
-            <label className="label" htmlFor="license-key">
-              License key
-            </label>
-            <input
-              id="license-key"
-              className="input license-input"
-              value={input}
-              onChange={(event) => {
-                setInput(normalizeLicenseInput(event.target.value));
-                setError("");
-              }}
-              placeholder="XXXX-XXXX-XXXX-XXXX"
-              autoComplete="off"
-              spellCheck={false}
-              maxLength={19}
-              aria-invalid={Boolean(error)}
-            />
-            {error ? <p className="form-error">{error}</p> : null}
-            <button type="submit" className="btn btn-primary btn-lg login-submit">
-              <KeyRound size={17} /> Unlock dashboard
-            </button>
-          </form>
+          {restoreMode ? (
+            <form onSubmit={restoreAccount} className="login-form">
+              <label className="label" htmlFor="account-name">
+                Claimed name
+              </label>
+              <input
+                id="account-name"
+                className="input"
+                value={nameInput}
+                onChange={(event) => {
+                  setNameInput(event.target.value);
+                  setAuthError("");
+                }}
+                placeholder="Snowman_01"
+                autoComplete="username"
+                spellCheck={false}
+                maxLength={20}
+              />
+              <label className="label" htmlFor="account-key">
+                Access key
+              </label>
+              <input
+                id="account-key"
+                className="input license-input"
+                value={keyInput}
+                onChange={(event) => {
+                  setKeyInput(normalizeAccountKey(event.target.value));
+                  setAuthError("");
+                }}
+                placeholder="0000-0000-0000-0000"
+                autoComplete="current-password"
+                inputMode="numeric"
+                spellCheck={false}
+                maxLength={19}
+                aria-invalid={Boolean(authError)}
+              />
+              {authError ? <p className="form-error">{authError}</p> : null}
+              <button type="submit" className="btn btn-primary btn-lg login-submit" disabled={busy}>
+                {busy ? <Loader2 size={17} className="spin" /> : <KeyRound size={17} />} Sign in
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={claimName} className="login-form">
+              <label className="label" htmlFor="account-name">
+                Choose your name
+              </label>
+              <input
+                id="account-name"
+                className="input"
+                value={nameInput}
+                onChange={(event) => {
+                  setNameInput(event.target.value);
+                  setAuthError("");
+                }}
+                placeholder="Snowman_01"
+                autoComplete="username"
+                spellCheck={false}
+                maxLength={20}
+                aria-invalid={Boolean(authError)}
+              />
+              {authError ? <p className="form-error">{authError}</p> : null}
+              <button type="submit" className="btn btn-primary btn-lg login-submit" disabled={busy}>
+                {busy ? <Loader2 size={17} className="spin" /> : <Snowflake size={17} />} Claim name
+                &amp; get key
+              </button>
+            </form>
+          )}
+
+          <button
+            type="button"
+            className="login-switch"
+            onClick={() => {
+              setRestoreMode((current) => !current);
+              setAuthError("");
+            }}
+          >
+            {restoreMode ? "Claim a new name instead" : "I already have a key"}
+          </button>
 
           <div className="login-meta">
             <span>
@@ -193,7 +331,7 @@ export default function DashboardClient() {
 
           <div className="login-links">
             <a href={site.discord} target="_blank" rel="noreferrer">
-              <MessageCircle size={14} /> Get a key in Discord
+              <MessageCircle size={14} /> Join the Discord
             </a>
             <Link href="/store">
               <Gift size={14} /> Buy Yart+
@@ -204,7 +342,6 @@ export default function DashboardClient() {
     );
   }
 
-  const firstGroup = license.split("-")[0];
   const isDecember = new Date().getMonth() === 11;
   const greeting = isDecember ? "Merry Christmas" : "Welcome back";
   const totalModules = modules.reduce((sum, module) => sum + module.count, 0);
@@ -230,17 +367,16 @@ export default function DashboardClient() {
         <section className="dash-hero">
           <div>
             <span className="eyebrow">
-              <Snowflake size={12} /> {greeting}, {firstGroup}
+              <Snowflake size={12} /> {greeting}, {account.name}
             </span>
             <h1>Your winter loadout is ready.</h1>
             <p>
-              License active. Download the latest Yart build, manage Yart+ and get back into the
-              snow.
+              Signed in. Download the latest Yart build, manage Yart+ and get back into the snow.
             </p>
           </div>
           <div className="dash-hero-badges">
             <span className="badge badge-mint">
-              <BadgeCheck size={12} /> License active
+              <BadgeCheck size={12} /> Name claimed
             </span>
             {plusKey ? (
               <span className="badge badge-gold">
@@ -411,20 +547,26 @@ export default function DashboardClient() {
             <section className="dash-card license-card">
               <div className="card-heading compact">
                 <div>
-                  <span className="eyebrow">Your license</span>
-                  <h3>Active</h3>
+                  <span className="eyebrow">Your account</span>
+                  <h3>{account.name}</h3>
                 </div>
                 <BadgeCheck size={20} className="mint-icon" />
               </div>
-              <div className="license-display mono">{license}</div>
+              <div className="license-display mono">{account.key}</div>
               <div className="license-actions">
-                <CopyButton value={license} label="Copy key" className="btn btn-ghost btn-sm" />
+                <CopyButton value={account.key} label="Copy key" className="btn btn-ghost btn-sm" />
                 <button type="button" className="btn btn-ghost btn-sm" onClick={logout}>
                   <LogOut size={14} /> Log out
                 </button>
               </div>
+              {justClaimed ? (
+                <p className="form-success">
+                  Name claimed. Your key is saved in this browser — copy it somewhere safe.
+                </p>
+              ) : null}
               <p className="card-fine">
-                Keep this key private. It is stored in this browser only.
+                This numeric key is your password. Keep it private — you need it to sign in on
+                another device.
               </p>
             </section>
 

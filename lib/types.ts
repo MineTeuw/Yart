@@ -87,6 +87,16 @@ export interface PublicTicket {
   token?: string;
 }
 
+export interface MemberAccount {
+  /** Display name exactly as claimed. */
+  name: string;
+  /** Lowercase canonical name; unique across the site. */
+  slug: string;
+  /** Random numeric access key, formatted XXXX-XXXX-XXXX-XXXX. */
+  key: string;
+  createdAt: number;
+}
+
 export interface ChangelogEntry {
   id: string;
   version: string;

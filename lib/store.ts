@@ -1,10 +1,12 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { Redis } from "@upstash/redis";
 import { plusBuildName } from "./config";
+import { normalizeAccountKey, normalizeAccountName } from "./account";
 import type {
   ChangelogEntry,
+  MemberAccount,
   PublicPurchase,
   PublicTicket,
   Purchase,
@@ -28,11 +30,13 @@ const QUEUE_KEY = `${PREFIX}queue`;
 const INDEX_KEY = `${PREFIX}index`;
 const PROMOTE_KEY = `${PREFIX}promote`;
 const TICKET_INDEX_KEY = `${PREFIX}tickets`;
+const ACCOUNT_INDEX_KEY = `${PREFIX}accounts`;
 const CHANGELOG_KEY = `${PREFIX}content:changelog`;
 const SETTINGS_KEY = `${PREFIX}content:settings`;
 const purchaseKey = (id: string) => `${PREFIX}purchase:${id}`;
 const ticketKey = (id: string) => `${PREFIX}ticket:${id}`;
 const ticketTokenKey = (token: string) => `${PREFIX}ticket:token:${token}`;
+const accountNameKey = (slug: string) => `${PREFIX}account:name:${slug}`;
 
 const redisUrl = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
 const redisToken = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
@@ -48,6 +52,7 @@ interface State {
   lockUntil: number;
   promoteUntil: number;
   tickets: Record<string, Ticket>;
+  accounts: Record<string, MemberAccount>;
   changelog: ChangelogEntry[];
   settings: SiteSettings;
 }
@@ -89,6 +94,7 @@ const emptyState = (): State => ({
   lockUntil: 0,
   promoteUntil: 0,
   tickets: {},
+  accounts: {},
   changelog: defaultChangelog(),
   settings: defaultSettings(),
 });
@@ -108,6 +114,7 @@ async function readFileState(): Promise<State> {
       purchases: parsed.purchases ?? {},
       queue: Array.isArray(parsed.queue) ? parsed.queue : [],
       tickets: parsed.tickets ?? {},
+      accounts: parsed.accounts ?? {},
       changelog: Array.isArray(parsed.changelog) ? parsed.changelog : defaultChangelog(),
       settings: parsed.settings ?? defaultSettings(),
     };
@@ -895,6 +902,82 @@ export async function getAccountByLicense(license: string): Promise<{
     ticketToken: match.ticketToken,
     ticketId: match.ticketId,
   };
+}
+
+function makeAccountKey(): string {
+  const digits = Array.from({ length: 16 }, () => randomInt(0, 10)).join("");
+  return digits.match(/.{1,4}/g)!.join("-");
+}
+
+function parseStoredAccount(value: unknown): MemberAccount | null {
+  if (!value) return null;
+  if (typeof value === "string") {
+    try {
+      return JSON.parse(value) as MemberAccount;
+    } catch {
+      return null;
+    }
+  }
+  if (typeof value === "object") return value as MemberAccount;
+  return null;
+}
+
+function accountKeysMatch(stored: string, provided: string): boolean {
+  const a = Buffer.from(stored);
+  const b = Buffer.from(provided);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+export async function claimAccount(name: string): Promise<
+  { ok: true; account: MemberAccount } | { ok: false; reason: "taken" }
+> {
+  const displayName = name.trim();
+  const slug = normalizeAccountName(displayName);
+
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    const account: MemberAccount = {
+      name: displayName,
+      slug,
+      key: makeAccountKey(),
+      createdAt: Date.now(),
+    };
+
+    if (redis) {
+      const created = await redis.set(accountNameKey(slug), JSON.stringify(account), { nx: true });
+      if (!created) return { ok: false, reason: "taken" };
+      await redis.sadd(ACCOUNT_INDEX_KEY, slug);
+      return { ok: true, account };
+    }
+
+    const result = await withState((state) => {
+      if (state.accounts[slug]) return { ok: false as const, reason: "taken" as const };
+      if (Object.values(state.accounts).some((existing) => existing.key === account.key)) {
+        return null;
+      }
+      state.accounts[slug] = account;
+      return { ok: true as const, account };
+    });
+
+    if (result) return result;
+  }
+
+  throw new Error("Could not allocate a unique account key.");
+}
+
+export async function loginAccount(name: string, key: string): Promise<MemberAccount | null> {
+  const slug = normalizeAccountName(name);
+  const provided = normalizeAccountKey(key);
+  if (!slug || !provided) return null;
+
+  let account: MemberAccount | null;
+  if (redis) {
+    account = parseStoredAccount(await redis.get(accountNameKey(slug)));
+  } else {
+    account = await withState((state) => state.accounts[slug] ?? null);
+  }
+
+  if (!account || !accountKeysMatch(account.key, provided)) return null;
+  return account;
 }
 
 export function statusLabel(status: PurchaseStatus): string {

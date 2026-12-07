@@ -5,7 +5,7 @@ Client**. Built with Next.js 16 (App Router), React 19, TypeScript and a custom 
 Deploys to Vercel as-is.
 
 - Landing page with the real ClickGUI screenshot, showcase video, GUI gallery, advent grid and FAQ
-- License dashboard with a **direct JAR download** (no GitHub redirect)
+- **Name-based dashboard**: claim a unique name once, get a numeric access key and skip the key form
 - **Yart+** checkout: $10 USD in Litecoin (more networks coming), one buyer verified at a time
 - Staff desk: approve payments, open **order tickets**, chat with the buyer, attach a `.jar`
 - Editable site announcement, checkout pause switch and public changelog
@@ -28,7 +28,7 @@ Open <http://localhost:3000>.
 The repo is production-ready: Litecoin checkout uses the live address built into `lib/config.ts`,
 demo mode is off, and the rest of the crypto networks stay disabled until you add their addresses.
 Copy `.env.example` to `.env.local` to override the admin password or any address locally. The
-local admin password is `yart-admin` — change it before deploying.
+local admin password is set in `.env.local` — change it before deploying.
 
 ### Scripts
 
@@ -134,25 +134,26 @@ For a production site with multiple serverless instances, connect Redis so the l
 
 ---
 
-## License dashboard
+## Dashboard accounts
 
-`/dashboard` accepts any key in the format `XXXX-XXXX-XXXX-XXXX`:
+`/dashboard` does **not** ask for a license key. On the first visit the visitor claims a name:
 
-- uppercase letters and digits only
-- exactly three hyphens
-- placeholder shown in the field: `XXXX-XXXX-XXXX-XXXX`
+- names are 3-20 characters (`A-Z`, `a-z`, `0-9`, `_`) and unique across the site, case-insensitive
+- the server generates a random numeric access key (`0000-0000-0000-0000`) for that name
+- the name and key are saved in the browser, so returning visitors stay signed in
+- the key acts as the password, and can be used from **I already have a key** on another device
 
-Validation is **client-side and format-only**. This is a UX gate, not DRM: it is intentionally
-simple so any key the team hands out works. The dashboard offers:
+Name claims and sign-ins are rate-limited, and keys are compared in constant time. Accounts live in
+the same Redis store as purchases and tickets (or `.data/purchases.json` locally), so a name cannot
+be claimed twice. The dashboard offers:
 
 - direct download of `public/downloads/yart-client-1.0.0.jar`
 - SHA-256 copy button (`43A3DF75…37B0E5`)
 - Yart+ status and an **Open your order ticket** link after a purchase is approved
 - live changelog from the staff desk, install steps, Discord and support links
 
-Yart+ keys are also dashboard keys. After approval the checkout saves the key, the dashboard
-pre-fills it on the license form, and the server looks it up to unlock Yart+ status and the order
-ticket link.
+Yart+ keys are separate from the account key. After approval the checkout saves the Yart+ key, and
+the server looks it up to unlock Yart+ status and the order ticket link.
 
 The JAR is served from this site. Replace `public/downloads/yart-client-1.0.0.jar` and update
 `site.version`, `site.fileSize` and `site.sha256` in `lib/config.ts` when you ship a new build.
@@ -174,7 +175,8 @@ The JAR is served from this site. Replace `public/downloads/yart-client-1.0.0.ja
 - Security headers include CSP, HSTS, `X-Frame-Options: DENY`, `nosniff`, a strict referrer policy,
   Permissions Policy and cross-origin isolation.
 - `/admin`, `/ticket/*` and all APIs are `noindex`; admin and ticket responses are `no-store`.
-- LICENSE: the dashboard format check is not proof of purchase. Treat it as convenience only.
+- ACCOUNTS: name claims are a convenience identity layer, not proof of purchase. Keys are bearer
+  secrets stored in the browser — do not reuse them as anything else.
 
 Rotate `ADMIN_PASSWORD` and `ADMIN_SECRET` before going live, and never commit `.env.local`.
 
@@ -202,13 +204,13 @@ yart-site/
 │  ├─ (site)/               # marketing routes with nav + footer
 │  │  ├─ page.tsx           # landing page
 │  │  └─ store/page.tsx     # Yart+ checkout page
-│  ├─ dashboard/page.tsx    # license gate + dashboard
+│  ├─ dashboard/page.tsx    # name claim / sign-in + dashboard
 │  ├─ admin/page.tsx        # staff desk
 │  ├─ ticket/[token]/       # buyer order ticket
 │  ├─ api/
 │  │  ├─ purchase/          # create purchase + status polling
 │  │  ├─ tickets/[token]/   # buyer messages + file downloads
-│  │  ├─ account/           # Yart+ key lookup
+│  │  ├─ account/           # name claim, sign-in and Yart+ key lookup
 │  │  ├─ content/           # public changelog + announcement
 │  │  └─ admin/             # login, purchases, tickets, content, uploads
 │  ├─ globals.css           # full design system
@@ -216,7 +218,7 @@ yart-site/
 │  ├─ robots.ts / sitemap.ts / manifest.ts
 │  └─ not-found.tsx
 ├─ components/              # nav, footer, gallery, checkout, dashboard, admin, tickets…
-├─ lib/                     # config, license, txid, store, auth, security, files, format, types
+├─ lib/                     # config, account, license, txid, store, auth, security, files, format, types
 ├─ public/
 │  ├─ assets/               # logo, screenshots, showcase video + poster, icon
 │  └─ downloads/            # yart-client-1.0.0.jar
