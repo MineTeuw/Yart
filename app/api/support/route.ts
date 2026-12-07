@@ -33,8 +33,10 @@ export async function POST(request: Request) {
       typeof body.contact === "string"
         ? body.contact.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 80)
         : "";
-    const subject = typeof body.subject === "string" ? body.subject.trim().slice(0, 100) : "";
+    const rawSubject = typeof body.subject === "string" ? body.subject.trim().slice(0, 100) : "";
     const message = typeof body.message === "string" ? body.message.trim() : "";
+    const subject =
+      rawSubject || message.replace(/\s+/g, " ").slice(0, 72) || "Support chat";
 
     if (!NAME_PATTERN.test(name)) {
       return NextResponse.json(

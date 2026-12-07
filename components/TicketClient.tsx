@@ -9,10 +9,11 @@ import {
   Download,
   Loader2,
   Lock,
+  MessageCircle,
   Send,
-  Snowflake,
 } from "lucide-react";
 import { Brand } from "./Logo";
+import TicketChat from "./TicketChat";
 import { plusBuildName, site } from "@/lib/config";
 import type { PublicTicket, TicketFileMeta } from "@/lib/types";
 
@@ -25,12 +26,6 @@ interface OrderSummary {
   reviewedAt?: number;
 }
 
-const authorLabel: Record<string, string> = {
-  admin: "Yart staff",
-  buyer: "You",
-  system: "Yart",
-};
-
 function fileKb(size: number): string {
   if (size < 1024) return `${size} B`;
   if (size < 1024 * 1024) return `${Math.max(1, Math.round(size / 1024))} KB`;
@@ -42,9 +37,11 @@ export default function TicketClient({ token }: { token: string }) {
   const [order, setOrder] = useState<OrderSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [live, setLive] = useState(true);
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
-  const bottomRef = useRef<HTMLDivElement | null>(null);
+  const loadedRef = useRef(false);
+  const composerRef = useRef<HTMLTextAreaElement | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -53,14 +50,20 @@ export default function TicketClient({ token }: { token: string }) {
       });
       const payload = await response.json();
       if (!response.ok || !payload.ok) {
-        setError(payload.error || "This ticket could not be found.");
+        setLive(false);
+        if (!loadedRef.current) setError(payload.error || "This ticket could not be found.");
         return;
       }
       setTicket(payload.ticket as PublicTicket);
       setOrder(payload.order as OrderSummary | null);
       setError("");
+      setLive(true);
+      loadedRef.current = true;
     } catch {
-      setError("Could not reach the ticket service. Check your connection and try again.");
+      setLive(false);
+      if (!loadedRef.current) {
+        setError("Could not reach the ticket service. Check your connection and try again.");
+      }
     } finally {
       setLoading(false);
     }
@@ -71,13 +74,26 @@ export default function TicketClient({ token }: { token: string }) {
   }, [load]);
 
   useEffect(() => {
-    const timer = window.setInterval(() => void load(), 10_000);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void load();
+    }, 3000);
     return () => window.clearInterval(timer);
   }, [load]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ block: "nearest" });
-  }, [ticket?.messages.length]);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void load();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [load]);
+
+  useEffect(() => {
+    const el = composerRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
+  }, [message]);
 
   const send = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -104,11 +120,17 @@ export default function TicketClient({ token }: { token: string }) {
     }
   };
 
+  const onComposerKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+    event.preventDefault();
+    event.currentTarget.form?.requestSubmit();
+  };
+
   if (loading) {
     return (
       <div className="dash-loading">
         <Loader2 size={30} className="spin" />
-        <span>Opening your ticket…</span>
+        <span>Opening your chat…</span>
       </div>
     );
   }
@@ -125,7 +147,7 @@ export default function TicketClient({ token }: { token: string }) {
         <main className="ticket-main">
           <section className="dash-card ticket-missing">
             <Lock size={30} className="mint-icon" />
-            <h1>Ticket not available.</h1>
+            <h1>Chat not available.</h1>
             <p>{error || "This link is invalid or the ticket no longer exists."}</p>
             <div className="status-actions">
               <Link href="/store" className="btn btn-ghost">
@@ -140,6 +162,10 @@ export default function TicketClient({ token }: { token: string }) {
 
   const closed = ticket.status === "closed";
   const isPlusOrder = Boolean(order && order.status === "approved");
+  const memberName = ticket.memberName || (order ? "Yart+" : "Member");
+  const displaySubject = ticket.subject.startsWith("Support · ")
+    ? ticket.subject.split(" · ").slice(2).join(" · ") || "Support chat"
+    : ticket.subject;
 
   return (
     <div className="ticket-shell">
@@ -156,18 +182,23 @@ export default function TicketClient({ token }: { token: string }) {
         <section className="ticket-head">
           <div>
             <span className="eyebrow">
-              <Snowflake size={12} /> {order ? "Order support" : "Support ticket"}
+              <MessageCircle size={12} /> {order ? "Order chat" : "Live chat"}
             </span>
-            <h1>{ticket.subject}</h1>
+            <h1>{displaySubject}</h1>
             <p>
               {isPlusOrder
-                ? "Your build is ready below. If anything goes wrong, reply here and staff will help."
-                : "Chat directly with the team. Replies refresh automatically, so you can leave this page open."}
+                ? "Your build is ready below. If anything goes wrong, message us right here."
+                : "You are chatting with the Yart team. New messages appear on their own, so just leave the page open."}
             </p>
           </div>
-          <span className={`status-badge ${closed ? "rejected" : "approved"}`}>
-            {closed ? "Closed" : "Open"}
-          </span>
+          <div className="ticket-head-status">
+            <span className={`status-badge ${closed ? "rejected" : "approved"}`}>
+              {closed ? "Closed" : "Open"}
+            </span>
+            <span className={`chat-live ${live ? "" : "is-offline"}`}>
+              {live ? "Live" : "Reconnecting…"}
+            </span>
+          </div>
         </section>
 
         {isPlusOrder ? (
@@ -195,20 +226,12 @@ export default function TicketClient({ token }: { token: string }) {
 
         <div className="ticket-grid">
           <section className="dash-card ticket-chat">
-            <div className="ticket-messages">
-              {ticket.messages.map((entry) => (
-                <article className={`ticket-message is-${entry.author}`} key={entry.id}>
-                  <header>
-                    <strong>{authorLabel[entry.author] ?? entry.author}</strong>
-                    <time dateTime={new Date(entry.createdAt).toISOString()}>
-                      {new Date(entry.createdAt).toLocaleString()}
-                    </time>
-                  </header>
-                  <p>{entry.body}</p>
-                </article>
-              ))}
-              <div ref={bottomRef} />
-            </div>
+            <TicketChat
+              messages={ticket.messages}
+              viewer="buyer"
+              memberName={memberName}
+              emptyText="This chat is empty. Send the first message below."
+            />
 
             {ticket.files.length ? (
               <div className="ticket-files">
@@ -232,35 +255,42 @@ export default function TicketClient({ token }: { token: string }) {
               </div>
             ) : null}
 
-            <form className="ticket-reply" onSubmit={send}>
-              <label className="label" htmlFor="ticket-message">
-                {closed ? "This ticket is closed" : "Reply to the team"}
-              </label>
+            {error ? <p className="form-error">{error}</p> : null}
+
+            <form className="chat-composer" onSubmit={send}>
               <textarea
                 id="ticket-message"
-                className="input ticket-textarea"
+                ref={composerRef}
+                className="input chat-input"
                 value={message}
                 onChange={(event) => setMessage(event.target.value)}
-                placeholder={closed ? "Ask staff to reopen this ticket." : "Type your message…"}
+                onKeyDown={onComposerKeyDown}
+                placeholder={closed ? "This chat is closed." : "Message the Yart team…"}
                 maxLength={4000}
-                rows={3}
+                rows={1}
                 disabled={closed || sending}
+                aria-label="Message"
               />
-              {error ? <p className="form-error">{error}</p> : null}
-              <div className="ticket-reply-actions">
-                <span className="ticket-hint">Messages refresh automatically every 10s.</span>
-                <button type="submit" className="btn btn-primary" disabled={closed || sending || !message.trim()}>
-                  {sending ? <Loader2 size={15} className="spin" /> : <Send size={15} />}
-                  Send message
-                </button>
-              </div>
+              <button
+                type="submit"
+                className="chat-send"
+                aria-label="Send message"
+                disabled={closed || sending || !message.trim()}
+              >
+                {sending ? <Loader2 size={17} className="spin" /> : <Send size={17} />}
+              </button>
             </form>
+            <p className="chat-composer-note">
+              {closed
+                ? "Only staff can reopen this chat."
+                : "Enter to send · Shift+Enter for a new line"}
+            </p>
           </section>
 
           <aside className="dash-card ticket-order">
             <div className="card-heading compact">
               <div>
-                <span className="eyebrow">{order ? "Order" : "Ticket"}</span>
+                <span className="eyebrow">{order ? "Order" : "Chat"}</span>
                 <h3>{order ? "Yart+ purchase" : "Support details"}</h3>
               </div>
               <BadgeCheck size={20} className="mint-icon" />

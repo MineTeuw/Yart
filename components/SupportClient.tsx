@@ -24,7 +24,6 @@ export default function SupportClient() {
   const [name, setName] = useState("");
   const [key, setKey] = useState("");
   const [contact, setContact] = useState("");
-  const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -83,7 +82,7 @@ export default function SupportClient() {
       const response = await fetch("/api/support", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name, key, contact, subject, message }),
+        body: JSON.stringify({ name, key, contact, message }),
       });
       const payload = await response.json();
       if (!response.ok || !payload.ok) {
@@ -92,7 +91,11 @@ export default function SupportClient() {
       }
 
       const next: SavedTicket[] = [
-        { token: payload.token as string, subject: subject.trim() || "Help request", at: Date.now() },
+        {
+          token: payload.token as string,
+          subject: message.trim().replace(/\s+/g, " ").slice(0, 60) || "Support chat",
+          at: Date.now(),
+        },
         ...saved.filter((entry) => entry.token !== payload.token),
       ].slice(0, MAX_SAVED);
       localStorage.setItem("yart_tickets", JSON.stringify(next));
@@ -111,7 +114,7 @@ export default function SupportClient() {
         <div className="support-panel-head">
           <div>
             <span className="eyebrow">
-              <Ticket size={12} /> New ticket
+              <Ticket size={12} /> New chat
             </span>
             <h2>Tell us what happened.</h2>
           </div>
@@ -148,18 +151,7 @@ export default function SupportClient() {
           </div>
 
           <label className="field">
-            <span className="label">Subject</span>
-            <input
-              className="input"
-              value={subject}
-              onChange={(event) => setSubject(event.target.value)}
-              placeholder="Download fails, client crashes, key missing…"
-              maxLength={100}
-            />
-          </label>
-
-          <label className="field">
-            <span className="label">What went wrong?</span>
+            <span className="label">First message</span>
             <textarea
               className="input support-textarea"
               value={message}
@@ -199,7 +191,7 @@ export default function SupportClient() {
             </span>
             <button type="submit" className="btn btn-primary" disabled={busy}>
               {busy ? <Loader2 size={15} className="spin" /> : <Send size={15} />}
-              Open ticket
+              Start chat
             </button>
           </div>
         </form>
@@ -224,7 +216,7 @@ export default function SupportClient() {
 
         <section className="dash-card support-side-card">
           <div className="support-side-head">
-            <h3>Your recent tickets</h3>
+            <h3>Your recent chats</h3>
             <MessageCircle size={17} className="card-heading-icon" />
           </div>
           {saved.length ? (
@@ -241,7 +233,7 @@ export default function SupportClient() {
             </div>
           ) : (
             <p className="admin-muted">
-              Tickets you open in this browser show up here. Save the link if you switch devices.
+              Tickets you start in this browser show up here. Save the link if you switch devices.
             </p>
           )}
         </section>

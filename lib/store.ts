@@ -716,7 +716,7 @@ export async function createSupportTicket(input: {
       {
         id: randomUUID(),
         author: "system",
-        body: "Ticket opened. A staff member will reply here. You can keep the client downloaded from your dashboard while you wait.",
+        body: "Chat opened. A staff member will reply right here — no need to refresh. You can keep the client downloaded from your dashboard while you wait.",
         createdAt: now,
       },
       {

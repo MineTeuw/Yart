@@ -18,6 +18,7 @@ import {
   Megaphone,
   MessageSquare,
   RefreshCw,
+  Send,
   ShieldCheck,
   Snowflake,
   Sparkles,
@@ -26,6 +27,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { Brand } from "./Logo";
+import TicketChat from "./TicketChat";
 import { site } from "@/lib/config";
 import { explorerUrl, minutesLeft, shortTxid, timeAgo } from "@/lib/format";
 import type {
@@ -81,12 +83,6 @@ interface ContentData {
   changelog: ChangelogEntry[];
   settings: SiteSettings;
 }
-
-const authorLabel: Record<string, string> = {
-  admin: "You (staff)",
-  buyer: "Member",
-  system: "System",
-};
 
 function fileKb(size: number): string {
   if (size < 1024) return `${size} B`;
@@ -269,7 +265,7 @@ export default function AdminClient() {
         return;
       }
       setNote("");
-      flash(action === "approve" ? "Purchase approved and ticket opened." : "Purchase rejected.");
+      flash(action === "approve" ? "Purchase approved and chat opened." : "Purchase rejected.");
       await Promise.all([loadPayments(), loadTickets()]);
     } catch {
       setError("Could not reach the admin API.");
@@ -306,6 +302,29 @@ export default function AdminClient() {
       setTicketBusy(false);
     }
   }, []);
+
+  const selectedId = selectedTicket?.ticket.id;
+
+  useEffect(() => {
+    if (!authed || !selectedId) return;
+    const timer = window.setInterval(async () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const response = await fetch(`/api/admin/tickets/${selectedId}`, { cache: "no-store" });
+        if (!response.ok) return;
+        const payload = await response.json();
+        if (!payload.ok) return;
+        setSelectedTicket((current) =>
+          current && current.ticket.id === selectedId
+            ? { ticket: payload.ticket as PublicTicket, order: payload.order as Purchase | null }
+            : current,
+        );
+      } catch {
+        // Keep the open chat and retry on the next tick.
+      }
+    }, 4000);
+    return () => window.clearInterval(timer);
+  }, [authed, selectedId]);
 
   const sendTicketMessage = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -350,7 +369,7 @@ export default function AdminClient() {
       }
       setSelectedTicket({ ticket: payload.ticket as PublicTicket, order: payload.order as Purchase | null });
       await loadTickets();
-      flash(status === "closed" ? "Ticket closed." : "Ticket reopened.");
+      flash(status === "closed" ? "Chat closed." : "Chat reopened.");
     } catch {
       setError("Could not reach the ticket API.");
     } finally {
@@ -379,7 +398,7 @@ export default function AdminClient() {
       setSelectedTicket(null);
       setTicketDraft("");
       await loadTickets();
-      flash("Ticket deleted.");
+      flash("Chat deleted.");
     } catch {
       setError("Could not reach the ticket API.");
     } finally {
@@ -559,7 +578,7 @@ export default function AdminClient() {
           </span>
           <h1>Staff desk.</h1>
           <p className="login-copy">
-            Verify crypto payments, open order tickets, attach builds and publish site updates.
+            Verify crypto payments, open order chats, attach builds and publish site updates.
           </p>
           <label className="label" htmlFor="admin-password">
             Admin password
@@ -627,7 +646,7 @@ export default function AdminClient() {
               <Snowflake size={12} /> Staff desk
             </span>
             <h1>Run the winter shop.</h1>
-            <p>Payments, order tickets, jars, announcements and the public changelog.</p>
+            <p>Payments, order chats, jars, announcements and the public changelog.</p>
           </div>
           <button
             type="button"
@@ -657,7 +676,7 @@ export default function AdminClient() {
             className={tab === "tickets" ? "is-active" : ""}
             onClick={() => setTab("tickets")}
           >
-            <MessageSquare size={15} /> Tickets
+            <MessageSquare size={15} /> Chats
             {tickets.filter((ticket) => ticket.status === "open").length ? (
               <em>{tickets.filter((ticket) => ticket.status === "open").length}</em>
             ) : null}
@@ -927,7 +946,9 @@ export default function AdminClient() {
               <div className="card-heading">
                 <div>
                   <span className="eyebrow">Inbox</span>
-                  <h2>{tickets.length} tickets</h2>
+                  <h2>
+                    {tickets.length} {tickets.length === 1 ? "chat" : "chats"}
+                  </h2>
                 </div>
                 <MessageSquare size={20} className="card-heading-icon" />
               </div>
@@ -955,8 +976,8 @@ export default function AdminClient() {
                 </div>
               ) : (
                 <p className="admin-muted">
-                  No tickets yet. Approving a payment opens an order ticket, and members can open
-                  support tickets from the dashboard.
+                  No chats yet. Approving a payment opens an order chat, and members can start a
+                  support chat from the dashboard or the support page.
                 </p>
               )}
             </section>
@@ -967,9 +988,10 @@ export default function AdminClient() {
                   <div className="card-heading">
                     <div>
                       <span className="eyebrow">
-                        <Snowflake size={11} /> {selectedTicket.ticket.status === "open" ? "Open ticket" : "Closed ticket"}
+                        <Snowflake size={11} /> {selectedTicket.ticket.status === "open" ? "Open chat" : "Closed chat"}
                       </span>
                       <h2>{selectedTicket.ticket.subject}</h2>
+                      <span className="chat-live admin-chat-live">Live chat</span>
                     </div>
                     <div className="admin-actions-inline">
                       <button
@@ -977,8 +999,8 @@ export default function AdminClient() {
                         className="icon-btn danger"
                         disabled={ticketBusy}
                         onClick={() => void removeTicket()}
-                        aria-label="Delete ticket"
-                        title="Delete ticket"
+                        aria-label="Delete chat"
+                        title="Delete chat"
                       >
                         <Trash2 size={15} />
                       </button>
@@ -990,7 +1012,7 @@ export default function AdminClient() {
                           void setTicketStatus(selectedTicket.ticket.status === "open" ? "closed" : "open")
                         }
                       >
-                        {selectedTicket.ticket.status === "open" ? "Close ticket" : "Reopen ticket"}
+                        {selectedTicket.ticket.status === "open" ? "Close chat" : "Reopen chat"}
                       </button>
                       <button
                         type="button"
@@ -1031,19 +1053,13 @@ export default function AdminClient() {
                     </div>
                   ) : null}
 
-                  <div className="ticket-messages admin-messages">
-                    {selectedTicket.ticket.messages.map((entry) => (
-                      <article className={`ticket-message is-${entry.author}`} key={entry.id}>
-                        <header>
-                          <strong>{authorLabel[entry.author] ?? entry.author}</strong>
-                          <time dateTime={new Date(entry.createdAt).toISOString()}>
-                            {new Date(entry.createdAt).toLocaleString()}
-                          </time>
-                        </header>
-                        <p>{entry.body}</p>
-                      </article>
-                    ))}
-                  </div>
+                  <TicketChat
+                    messages={selectedTicket.ticket.messages}
+                    viewer="admin"
+                    memberName={selectedTicket.ticket.memberName || "Yart+ buyer"}
+                    className="admin-chat"
+                    emptyText="No messages yet."
+                  />
 
                   {selectedTicket.ticket.files.length ? (
                     <div className="ticket-files">
@@ -1067,27 +1083,40 @@ export default function AdminClient() {
                     </div>
                   ) : null}
 
-                  <form className="ticket-reply" onSubmit={sendTicketMessage}>
-                    <label className="label" htmlFor="admin-ticket-message">
-                      Reply to member
-                    </label>
+                  <form className="chat-composer" onSubmit={sendTicketMessage}>
                     <textarea
                       id="admin-ticket-message"
-                      className="input ticket-textarea"
+                      className="input chat-input"
                       value={ticketDraft}
                       onChange={(event) => setTicketDraft(event.target.value)}
-                      placeholder="Answer the member or describe the attached build…"
+                      onKeyDown={(event) => {
+                        if (
+                          event.key === "Enter" &&
+                          !event.shiftKey &&
+                          !event.nativeEvent.isComposing
+                        ) {
+                          event.preventDefault();
+                          event.currentTarget.form?.requestSubmit();
+                        }
+                      }}
+                      placeholder="Message the member…"
                       maxLength={4000}
-                      rows={3}
+                      rows={1}
+                      disabled={ticketBusy}
+                      aria-label="Reply to member"
                     />
-                    <div className="ticket-reply-actions">
-                      <span className="ticket-hint">The member sees this instantly on their ticket page.</span>
-                      <button type="submit" className="btn btn-primary" disabled={ticketBusy || !ticketDraft.trim()}>
-                        {ticketBusy ? <Loader2 size={15} className="spin" /> : <MessageSquare size={15} />}
-                        Send
-                      </button>
-                    </div>
+                    <button
+                      type="submit"
+                      className="chat-send"
+                      aria-label="Send"
+                      disabled={ticketBusy || !ticketDraft.trim()}
+                    >
+                      {ticketBusy ? <Loader2 size={17} className="spin" /> : <Send size={17} />}
+                    </button>
                   </form>
+                  <p className="chat-composer-note">
+                    Enter to send · Shift+Enter for a new line. The member sees this live.
+                  </p>
 
                   <div className="ticket-upload">
                     <div>
@@ -1116,8 +1145,8 @@ export default function AdminClient() {
               ) : (
                 <div className="admin-empty">
                   <MessageSquare size={28} />
-                  <strong>Pick a ticket.</strong>
-                  <p>Select an order or support ticket from the inbox to reply and attach builds.</p>
+                  <strong>Pick a chat.</strong>
+                  <p>Select an order or support chat from the inbox to reply and attach builds.</p>
                 </div>
               )}
             </section>
@@ -1348,7 +1377,7 @@ export default function AdminClient() {
 
         <p className="admin-foot">
           <Snowflake size={13} /> {site.name} staff desk · {data?.purchases.length ?? 0} purchases ·{" "}
-          {tickets.length} tickets · storage: {data?.mode}
+          {tickets.length} {tickets.length === 1 ? "chat" : "chats"} · storage: {data?.mode}
         </p>
       </main>
     </div>

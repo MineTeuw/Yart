@@ -47,7 +47,6 @@ export default function DashboardClient() {
   const [plusTicket, setPlusTicket] = useState<string | null>(null);
   const [copiedPlus, setCopiedPlus] = useState(false);
   const [changelog, setChangelog] = useState<ChangelogEntry[]>([]);
-  const [supportSubject, setSupportSubject] = useState("");
   const [supportMessage, setSupportMessage] = useState("");
   const [supportBusy, setSupportBusy] = useState(false);
   const [supportError, setSupportError] = useState("");
@@ -227,7 +226,6 @@ export default function DashboardClient() {
         body: JSON.stringify({
           name: account.name,
           key: account.key,
-          subject: supportSubject,
           message: supportMessage,
         }),
       });
@@ -471,7 +469,7 @@ export default function DashboardClient() {
               </div>
               <p className="download-support">
                 Something not working?{" "}
-                <a href="#support">Open a support ticket</a> and staff will help.
+                <a href="#support">Start a live chat</a> and staff will help.
               </p>
 
               <div className="sha-row">
@@ -666,31 +664,23 @@ export default function DashboardClient() {
                 <MessageCircle size={20} className="card-heading-icon" />
               </div>
               <p className="support-copy">
-                Download failed, the client won&apos;t launch, or your Yart+ build is missing? Open
-                a ticket. Free and Yart+ members can both use this.
+                Download failed, the client won&apos;t launch, or your Yart+ build is missing? Start a
+                live chat and staff will answer right here. Free and Yart+ members can both use this.
               </p>
               <form className="support-form" onSubmit={openSupportTicket}>
-                <input
-                  className="input"
-                  value={supportSubject}
-                  onChange={(event) => setSupportSubject(event.target.value)}
-                  placeholder="Subject (optional)"
-                  maxLength={100}
-                  aria-label="Ticket subject"
-                />
                 <textarea
                   className="input ticket-textarea"
                   value={supportMessage}
                   onChange={(event) => setSupportMessage(event.target.value)}
-                  placeholder="Tell us what went wrong…"
+                  placeholder="What happened? This is the first message of the chat."
                   rows={3}
                   maxLength={4000}
-                  aria-label="Ticket message"
+                  aria-label="Support message"
                 />
                 {supportError ? <p className="form-error">{supportError}</p> : null}
                 <button type="submit" className="btn btn-primary btn-block" disabled={supportBusy}>
                   {supportBusy ? <Loader2 size={15} className="spin" /> : <ArrowRight size={15} />}
-                  Open support ticket
+                  Start live chat
                 </button>
               </form>
             </section>
@@ -714,7 +704,7 @@ export default function DashboardClient() {
                   </Link>
                 )}
                 <Link href="/support">
-                  Open a support ticket <ArrowRight size={13} />
+                  Start a live chat <ArrowRight size={13} />
                 </Link>
                 <Link href="/#faq">
                   Read the FAQ <ArrowRight size={13} />

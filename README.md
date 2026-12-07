@@ -9,10 +9,11 @@ Deploys to Vercel as-is.
 - **Yart+** checkout: $10 USD in Bitcoin, Ethereum, Litecoin or Solana, one buyer verified at a time
 - **Instant build delivery**: the client jar downloads from this site for free members and approved
   Yart+ buyers, with no GitHub redirect and no waiting for a staff upload
-- **Support tickets**: anyone can open a ticket at `/support` — free members, Yart+ buyers or guests
-  who leave a contact — without needing a purchase
-- Staff desk: approve payments, work the ticket inbox, reset member keys, release names, chat with
-  the member, delete tickets, attach a `.jar`
+- **Live support chat**: anyone can start a chat at `/support` — free members, Yart+ buyers or
+  guests who leave a contact — without needing a purchase. Messages arrive on their own, with
+  chat bubbles, Enter-to-send and a jump-to-latest pill
+- Staff desk: approve payments, chat back from the inbox, reset member keys, release names, delete
+  chats, attach a `.jar`
 - Editable site announcement, checkout pause switch and public changelog
 - Server-side security: signed expiring sessions, password cooldown, rate limits, origin checks,
   access tokens for purchases and tickets, CSP and hardened headers
@@ -85,13 +86,13 @@ to override that address. The API rejects purchases when the checkout is paused 
    purchase is appended to a **FIFO queue** (45-minute expiry).
 5. In `/admin → Payments`, staff open the explorer link, verify the amount, then **Approve** or
    **Reject** with an optional note shown to the buyer.
-6. Approval generates a `YART-XXXX-XXXX-XXXX` key, opens an **order ticket**, delivers the build
-   immediately on that ticket, and promotes the next queued buyer automatically.
+6. Approval generates a `YART-XXXX-XXXX-XXXX` key, opens an **order chat**, delivers the build
+   immediately in that chat, and promotes the next queued buyer automatically.
 7. The buyer's checkout polls `/api/purchase/status` every 5 seconds. The key appears there and is
    saved in `localStorage` for the dashboard.
 
 The `.jar` is served from the site itself (`public/downloads/`), so the buyer never leaves for
-GitHub. The free download on the dashboard and the Yart+ download on the order ticket use the same
+GitHub. The free download on the dashboard and the Yart+ download in the order chat use the same
 file, but the Plus download is labelled `YartPlus-Build-v<version>.jar`.
 
 Each purchase gets a secret access token. Knowing the purchase UUID alone is not enough to read its
@@ -108,22 +109,24 @@ In-memory storage does not survive serverless invocations, so Redis is required 
 
 ---
 
-## Order and support tickets
+## Order and support chats
 
-Approving a payment opens a private ticket with a random 32-character token.
+Approving a payment opens a private chat with a random 32-character token.
 
-- Buyer page: `/ticket/<token>` — messages, order details and an instant build download
-- **Public support page**: `/support` — name, optional contact, subject and message; no purchase
-  required, so guests can open a ticket too
-- Free members: **Dashboard → Something not working?** — opens a support ticket without a purchase
+- Chat page: `/ticket/<token>` — live bubbles, order details and an instant build download
+- **Public support page**: `/support` — name, optional contact and a first message; no purchase
+  required, so guests can start a chat too
+- Free members: **Dashboard → Something not working?** — starts a support chat without a purchase
+- Messages poll every 3 seconds on the member side and every 4 seconds in the staff desk; sending
+  is optimistic, Enter sends and Shift+Enter adds a new line
 - Staff: `/admin → Tickets` — inbox, reply, close/reopen, delete, upload `.jar` (max 25 MB)
 - Staff: `/admin → Accounts` — search claimed names, copy keys, reset a key or release a name
 - Uploads go to Vercel Blob when `BLOB_READ_WRITE_TOKEN` is set, otherwise to `.data/uploads` locally
-- Downloads are proxied through the API and require either the buyer ticket token or an admin session
+- Downloads are proxied through the API and require either the chat token or an admin session
 
-Support tickets are tied to the claimed name and key when one is supplied, so the name cannot be
-spoofed; guests can instead leave an email or another contact. The sender still holds the ticket
-token for replies. Ticket pages are `noindex`, excluded from `robots.txt` and served with `no-store`.
+Support chats are tied to the claimed name and key when one is supplied, so the name cannot be
+spoofed; guests can instead leave an email or another contact. The sender still holds the chat
+token for replies. Chat pages are `noindex`, excluded from `robots.txt` and served with `no-store`.
 
 ---
 
@@ -133,7 +136,7 @@ token for replies. Ticket pages are `noindex`, excluded from `robots.txt` and se
 - Password: `ADMIN_PASSWORD` from the environment (never shipped to the browser)
 - Session: signed HMAC cookie with an expiry, `httpOnly`, `sameSite=strict`, `secure` in production
 - **Payments**: active slot, FIFO queue, approve/reject, explorer links, key and ticket creation
-- **Tickets**: reply, attach builds, close/reopen, delete an abusive or duplicate ticket
+- **Tickets**: reply in a live chat, attach builds, close/reopen, delete an abusive or duplicate chat
 - **Accounts**: every claimed name with its key, search, copy, reset key, release name
 - **Site content**: announcement banner, checkout open/paused switch, changelog publishing
 - Auto-refreshes every 10 seconds; `noindex` and disallowed in `robots.txt`
@@ -165,11 +168,11 @@ be claimed twice. The dashboard offers:
 
 - direct download of `public/downloads/yart-client-1.0.0.jar`
 - SHA-256 copy button (`43A3DF75…37B0E5`)
-- Yart+ status and an **Open your order ticket** link after a purchase is approved
+- Yart+ status and an **Open your order chat** link after a purchase is approved
 - live changelog from the staff desk, install steps and support links
 
 Yart+ keys are separate from the account key. After approval the checkout saves the Yart+ key, and
-the server looks it up to unlock Yart+ status and the order ticket link.
+the server looks it up to unlock Yart+ status and the order chat link.
 
 The JAR is served from this site. Replace `public/downloads/yart-client-1.0.0.jar` and update
 `site.version`, `site.fileSize` and `site.sha256` in `lib/config.ts` when you ship a new build.
