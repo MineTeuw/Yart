@@ -377,7 +377,7 @@ export default function HomePage() {
               <ul className="perk-list">
                 <li><Check size={14} /> Everything in Yart</li>
                 <li><Check size={14} /> Priority support</li>
-                <li><Check size={14} /> Early access builds</li>
+                <li><Check size={14} /> Priority verification</li>
                 <li><Check size={14} /> Yart+ profile badge</li>
                 <li><Check size={14} /> One-time Yart+ key</li>
               </ul>

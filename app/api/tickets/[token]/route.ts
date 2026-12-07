@@ -47,7 +47,7 @@ export async function GET(
     }
     const purchase = await getPurchaseById(ticket.purchaseId);
     return NextResponse.json(
-      { ok: true, ticket: toPublicTicket(ticket, purchase), order: publicOrder(purchase) },
+      { ok: true, ticket: toPublicTicket(ticket, purchase, { brandFiles: true }), order: publicOrder(purchase) },
       { headers: NO_STORE },
     );
   } catch (error) {
@@ -98,7 +98,7 @@ export async function POST(
     const updated = await addTicketMessage(ticket.id, "buyer", message);
     const purchase = await getPurchaseById(updated.purchaseId);
     return NextResponse.json(
-      { ok: true, ticket: toPublicTicket(updated, purchase) },
+      { ok: true, ticket: toPublicTicket(updated, purchase, { brandFiles: true }) },
       { headers: NO_STORE },
     );
   } catch (error) {

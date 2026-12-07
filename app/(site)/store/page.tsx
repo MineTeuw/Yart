@@ -18,20 +18,20 @@ import { site } from "@/lib/config";
 export const metadata = {
   title: "Yart+ · $10 one-time upgrade",
   description:
-    "Upgrade to Yart+ for $10 USD with crypto. One-time payment, priority support, early builds and the Yart+ badge. Manual verification with a fair queue.",
+    "Upgrade to Yart+ for $10 USD with crypto. One-time payment, priority support, priority verification and the Yart+ badge. Manual verification with a fair queue.",
 };
 
 const perks = [
   "Everything in Yart Client",
   "Priority support in Discord",
-  "Early access builds",
+  "Priority verification",
   "Yart+ profile badge",
   "One-time Yart+ key",
   "No subscription, ever",
 ];
 
 const steps = [
-  { icon: Gift, title: "Pick a network", text: "BTC, ETH, LTC or SOL. The address and QR are on the checkout." },
+  { icon: Gift, title: "Pick a network", text: "Litecoin is live now. BTC, ETH and SOL unlock as they are added." },
   { icon: ShieldCheck, title: "Send $10 worth", text: "Send the USD equivalent to the address shown. Fees are extra." },
   { icon: Snowflake, title: "Paste the txid", text: "Drop in the transaction ID so the team can verify it." },
   { icon: Clock3, title: "Wait your turn", text: "One payment is verified at a time. If someone is ahead, you queue." },
@@ -53,8 +53,8 @@ export default function StorePage() {
             </span>
             <h1>The winter upgrade.</h1>
             <p>
-              One payment. One key. Priority support, early builds and a badge that says you were
-              here before the thaw. ${site.priceUsd} USD, paid in crypto.
+              One payment. One key. Priority support, priority verification and a badge that says
+              you were here before the thaw. ${site.priceUsd} USD, paid in crypto.
             </p>
           </div>
           <div className="store-head-badges">

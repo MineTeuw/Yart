@@ -19,8 +19,8 @@ export const site = {
     "A next-generation Minecraft client wrapped in a winter wonderland. 70+ modules, Fabric 1.21.11, and a community that never sleeps.",
   discord: "https://discord.gg/yartclient",
   discordHandle: "discord.gg/yartclient",
-  downloadPath: "/downloads/yart-client-0.1.0.jar",
-  version: "0.1.0",
+  downloadPath: "/downloads/yart-client-1.0.0.jar",
+  version: "1.0.0",
   minecraft: "1.21.11",
   loader: "Fabric",
   fileSize: "3.0 MB",
@@ -56,7 +56,8 @@ export const coins: Coin[] = [
     symbol: "LTC",
     glyph: "Ł",
     network: "Litecoin",
-    address: process.env.NEXT_PUBLIC_LTC_ADDRESS ?? "",
+    address:
+      process.env.NEXT_PUBLIC_LTC_ADDRESS || "LcevkLA4Egnfj5keLvaph4PdMghk6tVe2B",
     accent: "#b8b8c8",
     explorer: (txid) => `https://blockchair.com/litecoin/transaction/${txid}`,
   },
@@ -73,6 +74,9 @@ export const coins: Coin[] = [
 ];
 
 export const checkoutDemo = process.env.NEXT_PUBLIC_CHECKOUT_DEMO === "1";
+
+/** How staff attachments are presented to a Yart+ buyer. */
+export const plusBuildName = `YartPlus-Build-v${site.version}.jar`;
 
 export function coinById(id: string): Coin | undefined {
   return coins.find((coin) => coin.id === id);
@@ -109,7 +113,7 @@ export const gallery = [
 export const faqs = [
   {
     q: "How do I install Yart Client?",
-    a: "Install Fabric Loader for Minecraft 1.21.11, drop yart-client-0.1.0.jar into your mods folder, and launch the Fabric profile. Java 21 is recommended.",
+    a: "Install Fabric Loader for Minecraft 1.21.11, drop yart-client-1.0.0.jar into your mods folder, and launch the Fabric profile. Java 21 is recommended.",
   },
   {
     q: "Is Yart+ a subscription?",

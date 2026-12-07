@@ -80,7 +80,7 @@ export async function POST(
     await addTicketMessage(
       id,
       "system",
-      `Staff attached ${stored.name} (${kb} KB). Download it from this ticket.`,
+      `Staff attached your Yart+ build (${kb} KB). Download it from this ticket.`,
     );
 
     return NextResponse.json(

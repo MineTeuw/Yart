@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getTicketByToken } from "@/lib/store";
 import { readLocalJar } from "@/lib/files";
+import { plusBuildName } from "@/lib/config";
 import { getClientIp, rateLimit } from "@/lib/security";
 
 export const runtime = "nodejs";
@@ -66,7 +67,7 @@ export async function GET(
         ...NO_STORE,
         "content-type": "application/java-archive",
         "content-length": String(bytes.byteLength),
-        "content-disposition": contentDisposition(file.name),
+        "content-disposition": contentDisposition(plusBuildName),
         "x-content-type-options": "nosniff",
         "content-security-policy": "default-src 'none'; sandbox",
       },

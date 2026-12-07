@@ -6,7 +6,7 @@ Deploys to Vercel as-is.
 
 - Landing page with the real ClickGUI screenshot, showcase video, GUI gallery, advent grid and FAQ
 - License dashboard with a **direct JAR download** (no GitHub redirect)
-- **Yart+** checkout: $10 USD in BTC / ETH / LTC / SOL, one buyer verified at a time
+- **Yart+** checkout: $10 USD in Litecoin (more networks coming), one buyer verified at a time
 - Staff desk: approve payments, open **order tickets**, chat with the buyer, attach a `.jar`
 - Editable site announcement, checkout pause switch and public changelog
 - Server-side security: signed expiring sessions, password cooldown, rate limits, origin checks,
@@ -25,9 +25,10 @@ npm run dev
 
 Open <http://localhost:3000>.
 
-The repository ships with `.env.local` for local preview only. It contains **placeholder crypto
-addresses** and `NEXT_PUBLIC_CHECKOUT_DEMO=1`, which shows a "preview mode" warning on checkout.
-The local admin password is `yart-admin` — change it before deploying.
+The repo is production-ready: Litecoin checkout uses the live address built into `lib/config.ts`,
+demo mode is off, and the rest of the crypto networks stay disabled until you add their addresses.
+Copy `.env.example` to `.env.local` to override the admin password or any address locally. The
+local admin password is `yart-admin` — change it before deploying.
 
 ### Scripts
 
@@ -50,7 +51,7 @@ Copy `.env.example` to `.env.local` and fill in the values. On Vercel, add the s
 | `SITE_ORIGIN` | No | Extra allowed origin(s) for previews, comma-separated |
 | `NEXT_PUBLIC_BTC_ADDRESS` | For BTC checkout | Bitcoin address shown on checkout |
 | `NEXT_PUBLIC_ETH_ADDRESS` | For ETH checkout | Ethereum mainnet address |
-| `NEXT_PUBLIC_LTC_ADDRESS` | For LTC checkout | Litecoin address |
+| `NEXT_PUBLIC_LTC_ADDRESS` | No | Live Litecoin address is built in; set this only to override it |
 | `NEXT_PUBLIC_SOL_ADDRESS` | For SOL checkout | Solana address |
 | `NEXT_PUBLIC_CHECKOUT_DEMO` | No | `1` shows the preview-mode warning. Set `0` for production |
 | `ADMIN_PASSWORD` | **Yes** | Password for `/admin`. Server-side only |
@@ -144,15 +145,16 @@ For a production site with multiple serverless instances, connect Redis so the l
 Validation is **client-side and format-only**. This is a UX gate, not DRM: it is intentionally
 simple so any key the team hands out works. The dashboard offers:
 
-- direct download of `public/downloads/yart-client-0.1.0.jar`
+- direct download of `public/downloads/yart-client-1.0.0.jar`
 - SHA-256 copy button (`43A3DF75…37B0E5`)
 - Yart+ status and an **Open your order ticket** link after a purchase is approved
 - live changelog from the staff desk, install steps, Discord and support links
 
-Yart+ keys are not typed in manually. The checkout saves the approved key in the browser and the
-dashboard looks it up server-side to unlock the ticket link.
+Yart+ keys are also dashboard keys. After approval the checkout saves the key, the dashboard
+pre-fills it on the license form, and the server looks it up to unlock Yart+ status and the order
+ticket link.
 
-The JAR is served from this site. Replace `public/downloads/yart-client-0.1.0.jar` and update
+The JAR is served from this site. Replace `public/downloads/yart-client-1.0.0.jar` and update
 `site.version`, `site.fileSize` and `site.sha256` in `lib/config.ts` when you ship a new build.
 
 ---
@@ -217,7 +219,7 @@ yart-site/
 ├─ lib/                     # config, license, txid, store, auth, security, files, format, types
 ├─ public/
 │  ├─ assets/               # logo, screenshots, showcase video + poster, icon
-│  └─ downloads/            # yart-client-0.1.0.jar
+│  └─ downloads/            # yart-client-1.0.0.jar
 └─ .data/                   # local storage + uploads (git-ignored)
 ```
 

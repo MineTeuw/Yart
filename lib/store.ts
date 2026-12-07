@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { Redis } from "@upstash/redis";
+import { plusBuildName } from "./config";
 import type {
   ChangelogEntry,
   PublicPurchase,
@@ -55,7 +56,7 @@ function defaultChangelog(): ChangelogEntry[] {
   return [
     {
       id: "seed-winter-release",
-      version: "v0.1.0",
+      version: "v1.0.0",
       title: "Winter release",
       body: "Full module suite, ClickGUI, config codes and the new dashboard.",
       date: "Dec 2026",
@@ -380,7 +381,11 @@ function makeToken(): string {
   return randomBytes(24).toString("base64url");
 }
 
-export function toPublicTicket(ticket: Ticket, purchase?: Purchase | null): PublicTicket {
+export function toPublicTicket(
+  ticket: Ticket,
+  purchase?: Purchase | null,
+  options?: { brandFiles?: boolean },
+): PublicTicket {
   return {
     id: ticket.id,
     purchaseId: ticket.purchaseId,
@@ -389,7 +394,12 @@ export function toPublicTicket(ticket: Ticket, purchase?: Purchase | null): Publ
     createdAt: ticket.createdAt,
     updatedAt: ticket.updatedAt,
     messages: ticket.messages,
-    files: ticket.files.map(({ id, name, size, createdAt }) => ({ id, name, size, createdAt })),
+    files: ticket.files.map(({ id, name, size, createdAt }) => ({
+      id,
+      name: options?.brandFiles ? plusBuildName : name,
+      size,
+      createdAt,
+    })),
     ...(purchase
       ? {
           coin: purchase.coin,

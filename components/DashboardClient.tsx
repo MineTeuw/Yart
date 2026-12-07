@@ -53,6 +53,9 @@ export default function DashboardClient() {
     const storedPlus = (localStorage.getItem("yart_plus_key") || "").toUpperCase();
     if (storedPlus) {
       setPlusKey(storedPlus);
+      if (!storedLicense && isValidLicense(storedPlus)) {
+        setInput(storedPlus);
+      }
       void fetch("/api/account", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -148,8 +151,8 @@ export default function DashboardClient() {
           </span>
           <h1>Enter your license key.</h1>
           <p className="login-copy">
-            Your Yart key unlocks the dashboard, the direct client download and your Yart+
-            benefits. Enter it in the XXXX-XXXX-XXXX-XXXX format.
+            Your key unlocks the dashboard, the direct client download and your Yart+ benefits.
+            Enter it in the XXXX-XXXX-XXXX-XXXX format.
           </p>
 
           <form onSubmit={login} className="login-form">
@@ -460,9 +463,9 @@ export default function DashboardClient() {
               ) : (
                 <>
                   <p className="plus-copy">
-                    One-time $10. Priority support, early builds and the Yart+ badge. Pay with
-                    crypto and verify in the queue. Your key appears automatically in this browser
-                    after the order is approved.
+                    One-time $10. Priority support, priority verification and the Yart+ badge. Pay
+                    with crypto and verify in the queue. Your key appears automatically in this
+                    browser after the order is approved.
                   </p>
                   <Link href="/store" className="btn btn-gold btn-block">
                     <Gift size={16} /> Get Yart+ · ${site.priceUsd}
