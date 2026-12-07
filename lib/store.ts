@@ -412,8 +412,10 @@ export function toPublicTicket(
       ? {
           coin: purchase.coin,
           plusKey: purchase.plusKey,
-          contact: purchase.contact,
         }
+      : {}),
+    ...(purchase?.contact || ticket.contact
+      ? { contact: purchase?.contact ?? ticket.contact }
       : {}),
   };
 }
@@ -697,12 +699,14 @@ export async function createSupportTicket(input: {
   memberName: string;
   subject: string;
   message: string;
+  contact?: string;
 }): Promise<Ticket> {
   const now = Date.now();
   const subject = input.subject.trim().slice(0, 100) || "Help request";
   const ticket: Ticket = {
     id: randomUUID(),
     memberName: input.memberName,
+    contact: input.contact?.trim() || undefined,
     token: makeToken(),
     status: "open",
     subject: `Support · ${input.memberName} · ${subject}`,
@@ -1020,6 +1024,79 @@ export async function loginAccount(name: string, key: string): Promise<MemberAcc
 
   if (!account || !accountKeysMatch(account.key, provided)) return null;
   return account;
+}
+
+export async function listAccounts(): Promise<MemberAccount[]> {
+  if (redis) {
+    const slugs = await redis.smembers(ACCOUNT_INDEX_KEY);
+    if (!slugs.length) return [];
+    const records = await Promise.all(slugs.map((slug) => redis!.get(accountNameKey(slug))));
+    return records
+      .map(parseStoredAccount)
+      .filter((account): account is MemberAccount => Boolean(account))
+      .sort((a, b) => b.createdAt - a.createdAt);
+  }
+  return withState((state) =>
+    Object.values(state.accounts)
+      .map((account) => ({ ...account }))
+      .sort((a, b) => b.createdAt - a.createdAt),
+  );
+}
+
+export async function resetAccountKey(slug: string): Promise<MemberAccount | null> {
+  const normalized = normalizeAccountName(slug);
+  if (!normalized) return null;
+
+  if (redis) {
+    const account = parseStoredAccount(await redis.get(accountNameKey(normalized)));
+    if (!account) return null;
+    account.key = makeAccountKey();
+    await redis.set(accountNameKey(normalized), JSON.stringify(account));
+    return account;
+  }
+
+  return withState((state) => {
+    const account = state.accounts[normalized];
+    if (!account) return null;
+    account.key = makeAccountKey();
+    return { ...account };
+  });
+}
+
+export async function deleteAccount(slug: string): Promise<boolean> {
+  const normalized = normalizeAccountName(slug);
+  if (!normalized) return false;
+
+  if (redis) {
+    const removed = await redis.del(accountNameKey(normalized));
+    await redis.srem(ACCOUNT_INDEX_KEY, normalized);
+    return Number(removed) > 0;
+  }
+
+  return withState((state) => {
+    if (!state.accounts[normalized]) return false;
+    delete state.accounts[normalized];
+    return true;
+  });
+}
+
+export async function deleteTicket(ticketId: string): Promise<boolean> {
+  if (redis) {
+    const ticket = await redis.get<Ticket>(ticketKey(ticketId));
+    if (!ticket) return false;
+    await Promise.all([
+      redis.del(ticketKey(ticketId)),
+      redis.del(ticketTokenKey(ticket.token)),
+      redis.srem(TICKET_INDEX_KEY, ticketId),
+    ]);
+    return true;
+  }
+
+  return withState((state) => {
+    if (!state.tickets[ticketId]) return false;
+    delete state.tickets[ticketId];
+    return true;
+  });
 }
 
 export function statusLabel(status: PurchaseStatus): string {

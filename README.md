@@ -9,9 +9,10 @@ Deploys to Vercel as-is.
 - **Yart+** checkout: $10 USD in Bitcoin, Ethereum, Litecoin or Solana, one buyer verified at a time
 - **Instant build delivery**: the client jar downloads from this site for free members and approved
   Yart+ buyers, with no GitHub redirect and no waiting for a staff upload
-- **Support tickets**: both free and Yart+ members can open a ticket from the dashboard when a
-  download or launch goes wrong
-- Staff desk: approve payments, open **order tickets**, chat with the buyer, attach a `.jar`
+- **Support tickets**: anyone can open a ticket at `/support` — free members, Yart+ buyers or guests
+  who leave a contact — without needing a purchase
+- Staff desk: approve payments, work the ticket inbox, reset member keys, release names, chat with
+  the member, delete tickets, attach a `.jar`
 - Editable site announcement, checkout pause switch and public changelog
 - Server-side security: signed expiring sessions, password cooldown, rate limits, origin checks,
   access tokens for purchases and tickets, CSP and hardened headers
@@ -112,14 +113,17 @@ In-memory storage does not survive serverless invocations, so Redis is required 
 Approving a payment opens a private ticket with a random 32-character token.
 
 - Buyer page: `/ticket/<token>` — messages, order details and an instant build download
+- **Public support page**: `/support` — name, optional contact, subject and message; no purchase
+  required, so guests can open a ticket too
 - Free members: **Dashboard → Something not working?** — opens a support ticket without a purchase
-- Staff: `/admin → Tickets` — inbox, reply, close/reopen, upload `.jar` (max 25 MB)
+- Staff: `/admin → Tickets` — inbox, reply, close/reopen, delete, upload `.jar` (max 25 MB)
+- Staff: `/admin → Accounts` — search claimed names, copy keys, reset a key or release a name
 - Uploads go to Vercel Blob when `BLOB_READ_WRITE_TOKEN` is set, otherwise to `.data/uploads` locally
 - Downloads are proxied through the API and require either the buyer ticket token or an admin session
 
-Support tickets are tied to the claimed name and key, so the name cannot be spoofed and the sender
-still holds the ticket token for replies. Ticket pages are `noindex`, excluded from `robots.txt`
-and served with `no-store`.
+Support tickets are tied to the claimed name and key when one is supplied, so the name cannot be
+spoofed; guests can instead leave an email or another contact. The sender still holds the ticket
+token for replies. Ticket pages are `noindex`, excluded from `robots.txt` and served with `no-store`.
 
 ---
 
@@ -129,7 +133,8 @@ and served with `no-store`.
 - Password: `ADMIN_PASSWORD` from the environment (never shipped to the browser)
 - Session: signed HMAC cookie with an expiry, `httpOnly`, `sameSite=strict`, `secure` in production
 - **Payments**: active slot, FIFO queue, approve/reject, explorer links, key and ticket creation
-- **Tickets**: reply, attach builds, close/reopen
+- **Tickets**: reply, attach builds, close/reopen, delete an abusive or duplicate ticket
+- **Accounts**: every claimed name with its key, search, copy, reset key, release name
 - **Site content**: announcement banner, checkout open/paused switch, changelog publishing
 - Auto-refreshes every 10 seconds; `noindex` and disallowed in `robots.txt`
 

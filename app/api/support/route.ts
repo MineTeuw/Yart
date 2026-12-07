@@ -1,15 +1,16 @@
 import { NextResponse } from "next/server";
 import { createSupportTicket, loginAccount } from "@/lib/store";
-import { isValidAccountName, normalizeAccountKey } from "@/lib/account";
+import { normalizeAccountKey } from "@/lib/account";
 import { ApiError, getClientIp, rateLimit, readJson } from "@/lib/security";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const NO_STORE = { "cache-control": "no-store" } as const;
+const NAME_PATTERN = /^[A-Za-z0-9_. -]{2,30}$/;
 
 export async function POST(request: Request) {
-  const limit = await rateLimit("support-ticket", getClientIp(request), 5, 10 * 60_000);
+  const limit = await rateLimit("support-ticket", getClientIp(request), 4, 15 * 60_000);
   if (!limit.allowed) {
     return NextResponse.json(
       { ok: false, error: "Too many tickets from this connection. Try again in a few minutes." },
@@ -21,19 +22,24 @@ export async function POST(request: Request) {
     const body = await readJson<{
       name?: unknown;
       key?: unknown;
+      contact?: unknown;
       subject?: unknown;
       message?: unknown;
     }>(request, 10_000);
 
     const name = typeof body.name === "string" ? body.name.trim() : "";
-    const key = typeof body.key === "string" ? normalizeAccountKey(body.key) : "";
+    const rawKey = typeof body.key === "string" ? body.key.trim() : "";
+    const contact =
+      typeof body.contact === "string"
+        ? body.contact.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 80)
+        : "";
     const subject = typeof body.subject === "string" ? body.subject.trim().slice(0, 100) : "";
     const message = typeof body.message === "string" ? body.message.trim() : "";
 
-    if (!isValidAccountName(name) || !key) {
+    if (!NAME_PATTERN.test(name)) {
       return NextResponse.json(
-        { ok: false, error: "Sign in with your claimed name and numeric key first." },
-        { status: 401, headers: NO_STORE },
+        { ok: false, error: "Enter a name with 2-30 letters, numbers, spaces, dots or underscores." },
+        { status: 400, headers: NO_STORE },
       );
     }
 
@@ -44,21 +50,41 @@ export async function POST(request: Request) {
       );
     }
 
-    const account = await loginAccount(name, key);
-    if (!account) {
+    if (!contact && !rawKey) {
       return NextResponse.json(
-        { ok: false, error: "That name and key do not match. Sign in again first." },
-        { status: 401, headers: NO_STORE },
+        {
+          ok: false,
+          error: "Add a contact (email or other handle) so staff can reach you, or sign in with your name and key.",
+        },
+        { status: 400, headers: NO_STORE },
       );
     }
 
+    let memberName = name;
+    let verifiedKey = "";
+    if (rawKey) {
+      const account = await loginAccount(name, normalizeAccountKey(rawKey));
+      if (!account) {
+        return NextResponse.json(
+          { ok: false, error: "That name and key do not match. Sign in again or add a contact." },
+          { status: 401, headers: NO_STORE },
+        );
+      }
+      memberName = account.name;
+      verifiedKey = account.key;
+    }
+
     const ticket = await createSupportTicket({
-      memberName: account.name,
+      memberName,
       subject,
       message,
+      contact: contact || undefined,
     });
 
-    return NextResponse.json({ ok: true, token: ticket.token }, { headers: NO_STORE });
+    return NextResponse.json(
+      { ok: true, token: ticket.token, verified: Boolean(verifiedKey) },
+      { headers: NO_STORE },
+    );
   } catch (error) {
     if (error instanceof ApiError) {
       return NextResponse.json(

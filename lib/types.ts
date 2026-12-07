@@ -66,6 +66,8 @@ export interface Ticket {
   purchaseId?: string;
   /** Claimed account name for free support tickets. */
   memberName?: string;
+  /** Optional contact left by a support ticket opener. */
+  contact?: string;
   token: string;
   status: TicketStatus;
   subject: string;

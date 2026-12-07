@@ -22,6 +22,7 @@ import {
   Snowflake,
   Sparkles,
   Trash2,
+  Users,
   XCircle,
 } from "lucide-react";
 import { Brand } from "./Logo";
@@ -35,7 +36,7 @@ import type {
   TicketFileMeta,
 } from "@/lib/types";
 
-type Tab = "payments" | "tickets" | "content";
+type Tab = "payments" | "tickets" | "accounts" | "content";
 
 interface AdminData {
   activeId: string | null;
@@ -69,6 +70,13 @@ interface AdminTicketView {
   order: Purchase | null;
 }
 
+interface AdminAccount {
+  name: string;
+  slug: string;
+  key: string;
+  createdAt: number;
+}
+
 interface ContentData {
   changelog: ChangelogEntry[];
   settings: SiteSettings;
@@ -76,7 +84,7 @@ interface ContentData {
 
 const authorLabel: Record<string, string> = {
   admin: "You (staff)",
-  buyer: "Buyer",
+  buyer: "Member",
   system: "System",
 };
 
@@ -106,6 +114,10 @@ export default function AdminClient() {
   const [ticketBusy, setTicketBusy] = useState(false);
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
+
+  const [accounts, setAccounts] = useState<AdminAccount[]>([]);
+  const [accountQuery, setAccountQuery] = useState("");
+  const [accountBusy, setAccountBusy] = useState("");
 
   const [content, setContent] = useState<ContentData | null>(null);
   const [announcement, setAnnouncement] = useState("");
@@ -151,8 +163,21 @@ export default function AdminClient() {
     }
   }, []);
 
-  const loadContent = useCallback(async () => {
+  const loadAccounts = useCallback(async () => {
     try {
+      const response = await fetch("/api/admin/accounts", { cache: "no-store" });
+      if (response.status === 401) {
+        setAuthed(false);
+        return;
+      }
+      const payload = await response.json();
+      if (payload.ok) setAccounts(payload.accounts as AdminAccount[]);
+    } catch {
+      setError("Could not reach the accounts API.");
+    }
+  }, []);
+
+  const loadContent = useCallback(async () => {    try {
       const response = await fetch("/api/admin/content", { cache: "no-store" });
       if (response.status === 401) {
         setAuthed(false);
@@ -186,9 +211,10 @@ export default function AdminClient() {
 
   useEffect(() => {
     if (!authed) return;
-    if (tab === "tickets") void loadTickets();
+    void loadTickets();
+    void loadAccounts();
     if (tab === "content") void loadContent();
-  }, [authed, tab, loadTickets, loadContent]);
+  }, [authed, tab, loadTickets, loadAccounts, loadContent]);
 
   const login = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -332,9 +358,77 @@ export default function AdminClient() {
     }
   };
 
+  const removeTicket = async () => {
+    if (!selectedTicket || ticketBusy) return;
+    const confirmed = window.confirm(
+      `Delete "${selectedTicket.ticket.subject}"? They lose access to this link permanently.`,
+    );
+    if (!confirmed) return;
+
+    setTicketBusy(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/admin/tickets/${selectedTicket.ticket.id}`, {
+        method: "DELETE",
+      });
+      const payload = await response.json();
+      if (!response.ok || !payload.ok) {
+        setError(payload.error || "Could not delete that ticket.");
+        return;
+      }
+      setSelectedTicket(null);
+      setTicketDraft("");
+      await loadTickets();
+      flash("Ticket deleted.");
+    } catch {
+      setError("Could not reach the ticket API.");
+    } finally {
+      setTicketBusy(false);
+    }
+  };
+
+  const accountAction = async (slug: string, action: "reset" | "delete") => {
+    if (accountBusy) return;
+    if (
+      action === "delete" &&
+      !window.confirm("Release this name? The member loses their key until they claim a new name.")
+    ) {
+      return;
+    }
+
+    setAccountBusy(`${slug}:${action}`);
+    setError("");
+    try {
+      const response = await fetch("/api/admin/accounts", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ slug, action }),
+      });
+      const payload = await response.json();
+      if (!response.ok || !payload.ok) {
+        setError(payload.error || "Could not update that account.");
+        return;
+      }
+
+      if (action === "reset" && payload.account) {
+        const updated = payload.account as AdminAccount;
+        setAccounts((current) =>
+          current.map((account) => (account.slug === updated.slug ? updated : account)),
+        );
+        flash(`New key for ${updated.name}.`);
+      } else {
+        setAccounts((current) => current.filter((account) => account.slug !== slug));
+        flash("Name released.");
+      }
+    } catch {
+      setError("Could not reach the accounts API.");
+    } finally {
+      setAccountBusy("");
+    }
+  };
+
   const uploadJar = async () => {
-    if (!selectedTicket || !uploadFile) return;
-    setUploading(true);
+    if (!selectedTicket || !uploadFile) return;    setUploading(true);
     setError("");
     try {
       const form = new FormData();
@@ -502,6 +596,15 @@ export default function AdminClient() {
   const rejected = data?.purchases.filter((purchase) => purchase.status === "rejected") ?? [];
   const history =
     data?.purchases.filter((purchase) => ["approved", "rejected", "expired"].includes(purchase.status)) ?? [];
+  const accountFilter = accountQuery.trim().toLowerCase();
+  const filteredAccounts = accountFilter
+    ? accounts.filter(
+        (account) =>
+          account.name.toLowerCase().includes(accountFilter) ||
+          account.key.toLowerCase().includes(accountFilter) ||
+          account.slug.includes(accountFilter),
+      )
+    : accounts;
 
   return (
     <div className="admin-shell">
@@ -532,6 +635,7 @@ export default function AdminClient() {
             onClick={() => {
               if (tab === "payments") void loadPayments();
               if (tab === "tickets") void loadTickets();
+              if (tab === "accounts") void loadAccounts();
               if (tab === "content") void loadContent();
             }}
           >
@@ -557,6 +661,14 @@ export default function AdminClient() {
             {tickets.filter((ticket) => ticket.status === "open").length ? (
               <em>{tickets.filter((ticket) => ticket.status === "open").length}</em>
             ) : null}
+          </button>
+          <button
+            type="button"
+            className={tab === "accounts" ? "is-active" : ""}
+            onClick={() => setTab("accounts")}
+          >
+            <Users size={15} /> Accounts
+            {accounts.length ? <em>{accounts.length}</em> : null}
           </button>
           <button
             type="button"
@@ -862,6 +974,16 @@ export default function AdminClient() {
                     <div className="admin-actions-inline">
                       <button
                         type="button"
+                        className="icon-btn danger"
+                        disabled={ticketBusy}
+                        onClick={() => void removeTicket()}
+                        aria-label="Delete ticket"
+                        title="Delete ticket"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                      <button
+                        type="button"
                         className="btn btn-ghost btn-sm"
                         disabled={ticketBusy}
                         onClick={() =>
@@ -903,6 +1025,9 @@ export default function AdminClient() {
                     <div className="ticket-admin-order">
                       <span className="coin-chip">Support</span>
                       <span>{selectedTicket.ticket.memberName}</span>
+                      {selectedTicket.ticket.contact ? (
+                        <span>{selectedTicket.ticket.contact}</span>
+                      ) : null}
                     </div>
                   ) : null}
 
@@ -951,12 +1076,12 @@ export default function AdminClient() {
                       className="input ticket-textarea"
                       value={ticketDraft}
                       onChange={(event) => setTicketDraft(event.target.value)}
-                      placeholder="Answer the buyer or describe the attached build…"
+                      placeholder="Answer the member or describe the attached build…"
                       maxLength={4000}
                       rows={3}
                     />
                     <div className="ticket-reply-actions">
-                      <span className="ticket-hint">Buyer sees this instantly on their ticket page.</span>
+                      <span className="ticket-hint">The member sees this instantly on their ticket page.</span>
                       <button type="submit" className="btn btn-primary" disabled={ticketBusy || !ticketDraft.trim()}>
                         {ticketBusy ? <Loader2 size={15} className="spin" /> : <MessageSquare size={15} />}
                         Send
@@ -968,7 +1093,7 @@ export default function AdminClient() {
                     <div>
                       <span className="label">Attach a .jar build</span>
                       <p className="admin-muted">
-                        Max 25 MB. The buyer can download it from their ticket page.
+                        Max 25 MB. The member can download it from their ticket page.
                       </p>
                     </div>
                     <input
@@ -992,11 +1117,86 @@ export default function AdminClient() {
                 <div className="admin-empty">
                   <MessageSquare size={28} />
                   <strong>Pick a ticket.</strong>
-                  <p>Select an order from the inbox to reply and attach builds.</p>
+                  <p>Select an order or support ticket from the inbox to reply and attach builds.</p>
                 </div>
               )}
             </section>
           </div>
+        ) : null}
+
+        {tab === "accounts" ? (
+          <section className="dash-card admin-accounts">
+            <div className="card-heading">
+              <div>
+                <span className="eyebrow">Members</span>
+                <h2>
+                  {accounts.length} claimed {accounts.length === 1 ? "name" : "names"}
+                </h2>
+              </div>
+              <input
+                className="input admin-account-search"
+                value={accountQuery}
+                onChange={(event) => setAccountQuery(event.target.value)}
+                placeholder="Search name or key"
+                aria-label="Search accounts"
+              />
+            </div>
+
+            {filteredAccounts.length ? (
+              <div className="admin-account-list">
+                {filteredAccounts.map((account) => (
+                  <div className="admin-account-row" key={account.slug}>
+                    <div className="admin-account-name">
+                      <strong>{account.name}</strong>
+                      <em>Joined {new Date(account.createdAt).toLocaleDateString()}</em>
+                    </div>
+                    <code className="mono admin-account-key">{account.key}</code>
+                    <div className="admin-account-actions">
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        onClick={() => void copy(account.key, account.slug)}
+                        aria-label={`Copy key for ${account.name}`}
+                      >
+                        {copied === account.slug ? <CheckCircle2 size={15} /> : <Copy size={15} />}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        disabled={Boolean(accountBusy)}
+                        onClick={() => void accountAction(account.slug, "reset")}
+                      >
+                        {accountBusy === `${account.slug}:reset` ? (
+                          <Loader2 size={13} className="spin" />
+                        ) : null}
+                        Reset key
+                      </button>
+                      <button
+                        type="button"
+                        className="icon-btn danger"
+                        disabled={Boolean(accountBusy)}
+                        onClick={() => void accountAction(account.slug, "delete")}
+                        aria-label={`Release ${account.name}`}
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="admin-muted">
+                {accounts.length
+                  ? "No claimed name matches that search."
+                  : "No names claimed yet. Members claim a name on the dashboard."}
+              </p>
+            )}
+
+            <p className="admin-account-note">
+              Reset generates a new numeric key and shows it here — the member must sign in again
+              with the new key. Release frees the name for someone else and removes their access.
+            </p>
+          </section>
         ) : null}
 
         {tab === "content" ? (

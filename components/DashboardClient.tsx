@@ -713,6 +713,9 @@ export default function DashboardClient() {
                     Visit the store <ArrowRight size={13} />
                   </Link>
                 )}
+                <Link href="/support">
+                  Open a support ticket <ArrowRight size={13} />
+                </Link>
                 <Link href="/#faq">
                   Read the FAQ <ArrowRight size={13} />
                 </Link>

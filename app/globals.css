@@ -4251,6 +4251,282 @@ h4,
   text-decoration: underline;
 }
 
+/* ============================================================
+   Support page
+   ============================================================ */
+
+.support-shell {
+  padding: 132px 0 80px;
+  overflow: hidden;
+}
+
+.support-glow {
+  position: absolute;
+  top: -140px;
+  left: 50%;
+  width: 900px;
+  height: 520px;
+  transform: translateX(-50%);
+  background: radial-gradient(circle, rgba(139, 92, 246, 0.12), transparent 68%);
+  filter: blur(22px);
+  pointer-events: none;
+}
+
+.support-head {
+  max-width: 680px;
+  margin-bottom: 32px;
+}
+
+.support-head h1 {
+  margin: 12px 0 12px;
+  font-size: clamp(40px, 5.4vw, 62px);
+  background: linear-gradient(120deg, #fff 10%, #ddd6fe 60%, #a78bfa 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.support-head p {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.75;
+}
+
+.support-head-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 18px;
+}
+
+.support-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: 18px;
+  align-items: start;
+}
+
+.support-panel {
+  padding: 26px 28px;
+}
+
+.support-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.support-panel-head h2 {
+  margin-top: 4px;
+  font-size: 22px;
+}
+
+.support-page-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.support-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.field .label em {
+  color: var(--muted-2);
+  font-style: normal;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.support-textarea {
+  min-height: 150px;
+  resize: vertical;
+}
+
+.support-key-row {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.support-key-field {
+  flex: 0 1 240px;
+}
+
+.support-key-note {
+  flex: 1 1 220px;
+  color: var(--muted-2);
+  font-size: 10.5px;
+  line-height: 1.6;
+}
+
+.support-submit-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.support-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted-2);
+  font-size: 10.5px;
+}
+
+.support-side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.support-side-card {
+  padding: 20px 22px;
+}
+
+.support-side-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(125, 211, 252, 0.22);
+  background: rgba(125, 211, 252, 0.08);
+  color: var(--ice);
+}
+
+.support-side-card h3 {
+  margin-bottom: 8px;
+  font-size: 17px;
+}
+
+.support-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.support-checklist li {
+  position: relative;
+  padding-left: 16px;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+
+.support-checklist li::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 0;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--purple-3);
+}
+
+.support-side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.support-side-head h3 {
+  margin: 0;
+}
+
+.support-ticket-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.support-ticket-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--muted);
+  transition: border-color 0.2s var(--ease), color 0.2s var(--ease);
+}
+
+.support-ticket-item:hover {
+  border-color: rgba(139, 92, 246, 0.35);
+  color: var(--text);
+}
+
+.support-ticket-item strong {
+  display: block;
+  font-size: 11.5px;
+}
+
+.support-ticket-item em {
+  color: var(--muted-2);
+  font-size: 9.5px;
+  font-style: normal;
+}
+
+.support-side-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.support-side-note p {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+@media (max-width: 940px) {
+  .support-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .support-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 620px) {
+  .support-shell {
+    padding: 110px 0 60px;
+  }
+
+  .support-panel {
+    padding: 22px 18px;
+  }
+
+  .support-submit-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
 .ticket-missing {
   max-width: 520px;
   margin: 40px auto;
@@ -5340,6 +5616,88 @@ h4,
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* ============================================================
+   Admin accounts
+   ============================================================ */
+
+.admin-accounts {
+  padding: 24px 26px;
+}
+
+.admin-account-search {
+  max-width: 240px;
+  min-height: 38px;
+  padding: 8px 12px;
+  font-size: 11.5px;
+}
+
+.admin-account-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.admin-account-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.admin-account-name strong {
+  display: block;
+  font-size: 13px;
+}
+
+.admin-account-name em {
+  color: var(--muted-2);
+  font-size: 9.5px;
+  font-style: normal;
+}
+
+.admin-account-key {
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+.admin-account-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.admin-account-note {
+  margin-top: 14px;
+  color: var(--muted-2);
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+@media (max-width: 760px) {
+  .admin-accounts {
+    padding: 20px 18px;
+  }
+
+  .admin-account-row {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .admin-account-key {
+    order: 2;
+  }
+
+  .admin-account-search {
+    max-width: 100%;
   }
 }
 

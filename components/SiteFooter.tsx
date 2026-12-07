@@ -36,6 +36,7 @@ export default function SiteFooter() {
             <h3>Community</h3>
             <Link href="/dashboard">Dashboard</Link>
             <Link href="/store">Buy Yart+</Link>
+            <Link href="/support">Support tickets</Link>
             <Link href="/dashboard">Download client</Link>
           </div>
         </div>

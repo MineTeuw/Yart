@@ -12,6 +12,7 @@ const links = [
   { href: "/#gallery", label: "GUI" },
   { href: "/#plus", label: "Yart+" },
   { href: "/#faq", label: "FAQ" },
+  { href: "/support", label: "Support" },
 ];
 
 export default function SiteNav() {
