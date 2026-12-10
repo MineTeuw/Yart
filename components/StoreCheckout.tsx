@@ -21,6 +21,14 @@ import {
 import { checkoutDemo, coins, plusBuildName, site } from "@/lib/config";
 import type { PublicPurchase } from "@/lib/types";
 import { validateTxid } from "@/lib/txid";
+import {
+  clearLegacyCheckoutState,
+  clearPurchase,
+  currentOwner,
+  readPurchase,
+  savePlusKey,
+  savePurchase,
+} from "@/lib/browser";
 
 type Overview = { active: boolean; queueLength: number };
 
@@ -65,8 +73,7 @@ export default function StoreCheckout() {
       const data = await response.json();
       if (!response.ok || !data.ok) {
         if (response.status === 404) {
-          localStorage.removeItem("yart_purchase_id");
-          localStorage.removeItem("yart_purchase_token");
+          clearPurchase();
           setPurchase(null);
           setAccessToken("");
         }
@@ -75,7 +82,7 @@ export default function StoreCheckout() {
       setPurchase(data.purchase as PublicPurchase);
       setPosition(Number(data.position) || 0);
       if (data.purchase.status === "approved" && data.purchase.plusKey) {
-        localStorage.setItem("yart_plus_key", data.purchase.plusKey);
+        savePlusKey(currentOwner(), data.purchase.plusKey);
       }
     } catch {
       // Poll again on the next tick.
@@ -83,14 +90,11 @@ export default function StoreCheckout() {
   }, []);
 
   useEffect(() => {
-    const saved = localStorage.getItem("yart_purchase_id");
-    const savedToken = localStorage.getItem("yart_purchase_token");
-    if (saved && savedToken) {
-      setAccessToken(savedToken);
-      void refreshStatus(saved, savedToken);
-    } else if (saved && !savedToken) {
-      // Purchases created before access tokens existed cannot be re-opened.
-      localStorage.removeItem("yart_purchase_id");
+    clearLegacyCheckoutState();
+    const saved = readPurchase(currentOwner());
+    if (saved) {
+      setAccessToken(saved.token);
+      void refreshStatus(saved.id, saved.token);
     }
     void loadOverview();
   }, [loadOverview, refreshStatus]);
@@ -154,11 +158,11 @@ export default function StoreCheckout() {
       const next = data.purchase as PublicPurchase;
       setPurchase(next);
       setPosition(Number(data.position) || 0);
-      if (typeof data.accessToken === "string" && data.accessToken) {
-        setAccessToken(data.accessToken);
-        localStorage.setItem("yart_purchase_token", data.accessToken);
+      const token = typeof data.accessToken === "string" ? data.accessToken : "";
+      if (token) {
+        setAccessToken(token);
+        savePurchase({ id: next.id, token, owner: currentOwner() });
       }
-      localStorage.setItem("yart_purchase_id", next.id);
       setTxid("");
       setContact("");
       void loadOverview();
@@ -170,8 +174,7 @@ export default function StoreCheckout() {
   };
 
   const reset = () => {
-    localStorage.removeItem("yart_purchase_id");
-    localStorage.removeItem("yart_purchase_token");
+    clearPurchase();
     setPurchase(null);
     setAccessToken("");
     setPosition(0);
@@ -345,8 +348,7 @@ export default function StoreCheckout() {
           </div>
           <h4>Checkout is paused right now.</h4>
           <p>
-            New Yart+ orders are temporarily closed while the team works through the queue. Check
-            back shortly.
+            New Yart+ orders are temporarily closed. Check back shortly.
           </p>
         </div>
       ) : null}

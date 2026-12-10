@@ -30,6 +30,16 @@ import { Brand, YartMark } from "./Logo";
 import CopyButton from "./CopyButton";
 import { modules, site } from "@/lib/config";
 import { isValidAccountName, normalizeAccountKey } from "@/lib/account";
+import {
+  clearAccount,
+  ownerOf,
+  readAccount,
+  readPlusKey,
+  resetForNewAccount,
+  savePlusKey,
+  takeLegacyPlusKey,
+  writeAccount,
+} from "@/lib/browser";
 import type { ChangelogEntry } from "@/lib/types";
 
 type MemberSession = { name: string; key: string; minecraft?: string };
@@ -56,80 +66,80 @@ export default function DashboardClient() {
   useEffect(() => {
     setMounted(true);
 
-    const storedAccount = localStorage.getItem("yart_account");
+    const storedAccount = readAccount();
     if (storedAccount) {
-      try {
-        const parsed = JSON.parse(storedAccount) as {
-          name?: unknown;
-          key?: unknown;
-          minecraft?: unknown;
-        };
-        if (typeof parsed.name === "string" && typeof parsed.key === "string") {
-          const session: MemberSession = {
-            name: parsed.name,
-            key: normalizeAccountKey(parsed.key),
-            minecraft: typeof parsed.minecraft === "string" ? parsed.minecraft : undefined,
-          };
-          setAccount(session);
+      const session: MemberSession = {
+        name: storedAccount.name,
+        key: normalizeAccountKey(storedAccount.key),
+        minecraft: storedAccount.minecraft,
+      };
+      setAccount(session);
+      const owner = ownerOf(session.name);
 
-          // Refresh Yart+ state in case staff granted it from the accounts desk.
-          void fetch("/api/account/login", {
+      // Yart+ is scoped to the signed-in account. A key saved before this
+      // ownership tracking existed is validated once and then moved to the
+      // account's own slot, so a new account can never inherit it.
+      const scopedPlus = readPlusKey(owner);
+      if (scopedPlus) {
+        setPlusKey(scopedPlus);
+      } else {
+        const legacyPlus = takeLegacyPlusKey();
+        if (legacyPlus) {
+          void fetch("/api/account", {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ name: session.name, key: session.key }),
+            body: JSON.stringify({ plusKey: legacyPlus }),
           })
             .then((response) => response.json())
             .then((payload) => {
-              if (!payload?.ok) return;
-              const minecraft =
-                typeof payload.account?.minecraft === "string"
-                  ? payload.account.minecraft
-                  : session.minecraft;
-              if (minecraft && minecraft !== session.minecraft) {
-                const next = { ...session, minecraft };
-                localStorage.setItem("yart_account", JSON.stringify(next));
-                setAccount(next);
-              }
-              if (typeof payload.account?.plusKey === "string" && payload.account.plusKey) {
-                localStorage.setItem("yart_plus_key", payload.account.plusKey);
-                setPlusKey(payload.account.plusKey);
+              if (payload?.ok && payload.plus) {
+                const key =
+                  typeof payload.plusKey === "string" && payload.plusKey
+                    ? payload.plusKey
+                    : legacyPlus;
+                savePlusKey(owner, key);
+                setPlusKey(key);
                 setPlusTicket(
-                  typeof payload.account.ticketToken === "string"
-                    ? payload.account.ticketToken
-                    : null,
+                  typeof payload.ticketToken === "string" ? payload.ticketToken : null,
                 );
               }
             })
             .catch(() => {
-              // Offline: the stored session still works.
+              // If the lookup fails the legacy key is simply dropped.
             });
         }
-      } catch {
-        localStorage.removeItem("yart_account");
       }
-    }
 
-    const storedPlus = (localStorage.getItem("yart_plus_key") || "").toUpperCase();
-    if (storedPlus) {
-      setPlusKey(storedPlus);
-      void fetch("/api/account", {
+      // Refresh Yart+ state in case staff granted it from the accounts desk.
+      void fetch("/api/account/login", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ plusKey: storedPlus }),
+        body: JSON.stringify({ name: session.name, key: session.key }),
       })
         .then((response) => response.json())
         .then((payload) => {
-          if (payload?.ok && payload.plus) {
-            setPlusKey(payload.plusKey ?? storedPlus);
-            setPlusTicket(typeof payload.ticketToken === "string" ? payload.ticketToken : null);
-          } else if (payload?.ok && payload.plus === false) {
-            localStorage.removeItem("yart_plus_key");
-            setPlusKey(null);
-            setPlusTicket(null);
+          if (!payload?.ok) return;
+          const minecraft =
+            typeof payload.account?.minecraft === "string"
+              ? payload.account.minecraft
+              : session.minecraft;
+          if (minecraft && minecraft !== session.minecraft) {
+            const next = { ...session, minecraft };
+            writeAccount(next);
+            setAccount(next);
+          }
+          if (typeof payload.account?.plusKey === "string" && payload.account.plusKey) {
+            savePlusKey(owner, payload.account.plusKey);
+            setPlusKey(payload.account.plusKey);
+            setPlusTicket(
+              typeof payload.account.ticketToken === "string"
+                ? payload.account.ticketToken
+                : null,
+            );
           }
         })
         .catch(() => {
-          // Keep the local key visible if the lookup is temporarily offline.
+          // Offline: the stored session still works.
         });
     }
     void fetch("/api/content", { cache: "no-store" })
@@ -145,7 +155,7 @@ export default function DashboardClient() {
   }, []);
 
   const persistSession = (session: MemberSession) => {
-    localStorage.setItem("yart_account", JSON.stringify(session));
+    writeAccount(session);
     setAccount(session);
   };
 
@@ -185,6 +195,11 @@ export default function DashboardClient() {
         window.setTimeout(() => setShake(false), 500);
         return;
       }
+      // A freshly claimed account starts clean: no leftover checkout state and
+      // no Yart+ key from whoever used this browser before.
+      resetForNewAccount();
+      setPlusKey(null);
+      setPlusTicket(null);
       persistSession({
         name: payload.account.name,
         key: payload.account.key,
@@ -235,12 +250,48 @@ export default function DashboardClient() {
         minecraft:
           typeof payload.account.minecraft === "string" ? payload.account.minecraft : undefined,
       });
+      const owner = ownerOf(payload.account.name);
       if (typeof payload.account.plusKey === "string" && payload.account.plusKey) {
-        localStorage.setItem("yart_plus_key", payload.account.plusKey);
+        savePlusKey(owner, payload.account.plusKey);
         setPlusKey(payload.account.plusKey);
         setPlusTicket(
           typeof payload.account.ticketToken === "string" ? payload.account.ticketToken : null,
         );
+      } else {
+        const scoped = readPlusKey(owner);
+        if (scoped) {
+          setPlusKey(scoped);
+          setPlusTicket(null);
+        } else {
+          const legacy = takeLegacyPlusKey();
+          if (legacy) {
+            void fetch("/api/account", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ plusKey: legacy }),
+            })
+              .then((response) => response.json())
+              .then((result) => {
+                if (result?.ok && result.plus) {
+                  const key =
+                    typeof result.plusKey === "string" && result.plusKey
+                      ? result.plusKey
+                      : legacy;
+                  savePlusKey(owner, key);
+                  setPlusKey(key);
+                  setPlusTicket(
+                    typeof result.ticketToken === "string" ? result.ticketToken : null,
+                  );
+                }
+              })
+              .catch(() => {
+                // The key stays server-side; the dashboard can retry later.
+              });
+          } else {
+            setPlusKey(null);
+            setPlusTicket(null);
+          }
+        }
       }
       setNameInput("");
       setKeyInput("");
@@ -253,8 +304,7 @@ export default function DashboardClient() {
   };
 
   const logout = () => {
-    localStorage.removeItem("yart_account");
-    localStorage.removeItem("yart_plus_key");
+    clearAccount();
     setAccount(null);
     setPlusKey(null);
     setPlusTicket(null);

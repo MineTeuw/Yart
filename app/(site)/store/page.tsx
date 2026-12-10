@@ -17,7 +17,7 @@ import { site } from "@/lib/config";
 export const metadata = {
   title: "Yart+ · $10 one-time upgrade",
   description:
-    "Upgrade to Yart+ for $10 USD with crypto. One-time payment, priority support, priority verification and the Yart+ badge. Manual verification with a fair queue.",
+    "Upgrade to Yart+ for $10 USD with crypto. One-time payment, priority support, priority verification and the Yart+ badge. Automatic on-chain verification.",
 };
 
 const perks = [
@@ -32,8 +32,8 @@ const perks = [
 const steps = [
   { icon: Gift, title: "Pick a network", text: "Bitcoin, Ethereum, Litecoin and Solana are live. Pick whichever is easiest." },
   { icon: ShieldCheck, title: "Send $10 worth", text: "Send the USD equivalent to the address shown. Fees are extra." },
-  { icon: Snowflake, title: "Paste the txid", text: "Drop in the transaction ID so the team can verify it." },
-  { icon: Clock3, title: "Wait your turn", text: "One payment is verified at a time. If someone is ahead, you queue." },
+  { icon: Snowflake, title: "Paste the txid", text: "Drop in the transaction ID and the site checks the blockchain for it." },
+  { icon: Clock3, title: "Unlock automatically", text: "A matching payment unlocks Yart+ in seconds. Unconfirmed transactions keep retrying on their own." },
 ];
 
 export default function StorePage() {
@@ -61,10 +61,10 @@ export default function StorePage() {
               <Gift size={12} /> ${site.priceUsd} one-time
             </span>
             <span className="badge badge-ice">
-              <ShieldCheck size={12} /> Manual verification
+              <ShieldCheck size={12} /> Automatic verification
             </span>
             <span className="badge">
-              <Users size={12} /> Fair queue
+              <Snowflake size={12} /> Instant unlock
             </span>
           </div>
         </div>
@@ -95,8 +95,8 @@ export default function StorePage() {
                 ))}
               </ul>
               <div className="store-plan-foot">
-                <Snowflake size={13} /> One purchase is verified at a time. The next buyer waits in
-                line.
+                <Snowflake size={13} /> Verified automatically on-chain. Your key appears the moment
+                the payment is confirmed.
               </div>
             </section>
 
@@ -128,10 +128,11 @@ export default function StorePage() {
                 <ShieldCheck size={20} />
               </div>
               <div>
-                <h3>Why the queue?</h3>
+                <h3>How verification works</h3>
                 <p>
-                  Verification is done by a human. The queue keeps every payment fair, prevents
-                  double-processing and makes sure each buyer gets a valid Yart+ key in order.
+                  The site checks your transaction on the blockchain itself. A matching payment
+                  unlocks Yart+ immediately; if the network is still confirming, the order keeps
+                  retrying until it lands — no staff action and no waiting on a human.
                 </p>
               </div>
             </section>
@@ -154,8 +155,8 @@ export default function StorePage() {
               <div className="store-guarantee-item">
                 <Users size={17} />
                 <div>
-                  <strong>Fair queue</strong>
-                  <span>One payment at a time.</span>
+                  <strong>Live support</strong>
+                  <span>Real humans when you need them.</span>
                 </div>
               </div>
             </section>

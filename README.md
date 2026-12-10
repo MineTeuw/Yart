@@ -143,7 +143,8 @@ token for replies. Chat pages are `noindex`, excluded from `robots.txt` and serv
 - Session: signed HMAC cookie with an expiry, `httpOnly`, `sameSite=strict`, `secure` in production
 - **Payments**: active slot, FIFO queue, approve/reject, explorer links, key and ticket creation
 - **Tickets**: reply in a live chat, attach builds, close/reopen, delete an abusive or duplicate chat
-- **Accounts**: every claimed name with its key, search, copy, reset key, release name
+- **Accounts**: every claimed name with its Minecraft username, search by name/MC/key, copy, give
+  or revoke Yart+, reset key, release name
 - **Site content**: announcement banner, checkout open/paused switch, changelog publishing
 - Auto-refreshes every 10 seconds; `noindex` and disallowed in `robots.txt`
 
