@@ -47,6 +47,16 @@ const nextConfig = {
   turbopack: {
     root: process.cwd(),
   },
+  async redirects() {
+    return [
+      {
+        // Legacy direct path: never serve the jar from Vercel, send it to GitHub.
+        source: "/downloads/yart-client-1.0.0.jar",
+        destination: "/api/download",
+        permanent: false,
+      },
+    ];
+  },
   async headers() {
     return [
       {

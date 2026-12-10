@@ -11,6 +11,7 @@ import {
   ChevronRight,
   Copy,
   Download,
+  Gamepad2,
   Gift,
   HardDriveDownload,
   KeyRound,
@@ -31,13 +32,14 @@ import { modules, site } from "@/lib/config";
 import { isValidAccountName, normalizeAccountKey } from "@/lib/account";
 import type { ChangelogEntry } from "@/lib/types";
 
-type MemberSession = { name: string; key: string };
+type MemberSession = { name: string; key: string; minecraft?: string };
 
 export default function DashboardClient() {
   const [mounted, setMounted] = useState(false);
   const [account, setAccount] = useState<MemberSession | null>(null);
   const [nameInput, setNameInput] = useState("");
   const [keyInput, setKeyInput] = useState("");
+  const [minecraftInput, setMinecraftInput] = useState("");
   const [restoreMode, setRestoreMode] = useState(false);
   const [busy, setBusy] = useState(false);
   const [authError, setAuthError] = useState("");
@@ -57,9 +59,50 @@ export default function DashboardClient() {
     const storedAccount = localStorage.getItem("yart_account");
     if (storedAccount) {
       try {
-        const parsed = JSON.parse(storedAccount) as { name?: unknown; key?: unknown };
+        const parsed = JSON.parse(storedAccount) as {
+          name?: unknown;
+          key?: unknown;
+          minecraft?: unknown;
+        };
         if (typeof parsed.name === "string" && typeof parsed.key === "string") {
-          setAccount({ name: parsed.name, key: normalizeAccountKey(parsed.key) });
+          const session: MemberSession = {
+            name: parsed.name,
+            key: normalizeAccountKey(parsed.key),
+            minecraft: typeof parsed.minecraft === "string" ? parsed.minecraft : undefined,
+          };
+          setAccount(session);
+
+          // Refresh Yart+ state in case staff granted it from the accounts desk.
+          void fetch("/api/account/login", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ name: session.name, key: session.key }),
+          })
+            .then((response) => response.json())
+            .then((payload) => {
+              if (!payload?.ok) return;
+              const minecraft =
+                typeof payload.account?.minecraft === "string"
+                  ? payload.account.minecraft
+                  : session.minecraft;
+              if (minecraft && minecraft !== session.minecraft) {
+                const next = { ...session, minecraft };
+                localStorage.setItem("yart_account", JSON.stringify(next));
+                setAccount(next);
+              }
+              if (typeof payload.account?.plusKey === "string" && payload.account.plusKey) {
+                localStorage.setItem("yart_plus_key", payload.account.plusKey);
+                setPlusKey(payload.account.plusKey);
+                setPlusTicket(
+                  typeof payload.account.ticketToken === "string"
+                    ? payload.account.ticketToken
+                    : null,
+                );
+              }
+            })
+            .catch(() => {
+              // Offline: the stored session still works.
+            });
         }
       } catch {
         localStorage.removeItem("yart_account");
@@ -110,8 +153,15 @@ export default function DashboardClient() {
     event.preventDefault();
     setAuthError("");
     const name = nameInput.trim();
+    const minecraft = minecraftInput.trim();
     if (!isValidAccountName(name)) {
       setAuthError("Pick a name with 3-20 letters, numbers or underscores.");
+      setShake(true);
+      window.setTimeout(() => setShake(false), 500);
+      return;
+    }
+    if (!/^[A-Za-z0-9_]{3,16}$/.test(minecraft)) {
+      setAuthError("Enter your Minecraft username (3-16 letters, numbers or underscores).");
       setShake(true);
       window.setTimeout(() => setShake(false), 500);
       return;
@@ -122,7 +172,7 @@ export default function DashboardClient() {
       const response = await fetch("/api/account/claim", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name }),
+        body: JSON.stringify({ name, minecraft }),
       });
       const payload = await response.json();
       if (!response.ok || !payload?.ok) {
@@ -135,8 +185,14 @@ export default function DashboardClient() {
         window.setTimeout(() => setShake(false), 500);
         return;
       }
-      persistSession({ name: payload.account.name, key: payload.account.key });
+      persistSession({
+        name: payload.account.name,
+        key: payload.account.key,
+        minecraft:
+          typeof payload.account.minecraft === "string" ? payload.account.minecraft : undefined,
+      });
       setNameInput("");
+      setMinecraftInput("");
       setJustClaimed(true);
     } catch {
       setAuthError("The site could not be reached. Check your connection and try again.");
@@ -173,7 +229,19 @@ export default function DashboardClient() {
         window.setTimeout(() => setShake(false), 500);
         return;
       }
-      persistSession({ name: payload.account.name, key: payload.account.key });
+      persistSession({
+        name: payload.account.name,
+        key: payload.account.key,
+        minecraft:
+          typeof payload.account.minecraft === "string" ? payload.account.minecraft : undefined,
+      });
+      if (typeof payload.account.plusKey === "string" && payload.account.plusKey) {
+        localStorage.setItem("yart_plus_key", payload.account.plusKey);
+        setPlusKey(payload.account.plusKey);
+        setPlusTicket(
+          typeof payload.account.ticketToken === "string" ? payload.account.ticketToken : null,
+        );
+      }
       setNameInput("");
       setKeyInput("");
       setRestoreMode(false);
@@ -272,7 +340,7 @@ export default function DashboardClient() {
           <p className="login-copy">
             {restoreMode
               ? "Enter the name you claimed and the numeric key you were given."
-              : "No key needed to start. Claim a name that is yours alone — nobody else can take it. We generate a random numeric key that works as your password and keep it in this browser."}
+              : "No key needed to start. Claim a name that is yours alone and link the Minecraft username you play on. We generate a random numeric key that works as your password and keep it in this browser."}
           </p>
 
           {restoreMode ? (
@@ -333,6 +401,23 @@ export default function DashboardClient() {
                 autoComplete="username"
                 spellCheck={false}
                 maxLength={20}
+                aria-invalid={Boolean(authError)}
+              />
+              <label className="label" htmlFor="account-minecraft">
+                Minecraft username
+              </label>
+              <input
+                id="account-minecraft"
+                className="input"
+                value={minecraftInput}
+                onChange={(event) => {
+                  setMinecraftInput(event.target.value);
+                  setAuthError("");
+                }}
+                placeholder="Your in-game name"
+                autoComplete="off"
+                spellCheck={false}
+                maxLength={16}
                 aria-invalid={Boolean(authError)}
               />
               {authError ? <p className="form-error">{authError}</p> : null}
@@ -409,6 +494,11 @@ export default function DashboardClient() {
             <span className="badge badge-mint">
               <BadgeCheck size={12} /> Name claimed
             </span>
+            {account.minecraft ? (
+              <span className="badge badge-ice">
+                <Gamepad2 size={12} /> MC {account.minecraft}
+              </span>
+            ) : null}
             {plusKey ? (
               <span className="badge badge-gold">
                 <Sparkles size={12} /> Yart+ member
@@ -457,14 +547,14 @@ export default function DashboardClient() {
 
               <div className="download-actions">
                 <a
-                  href={site.downloadPath}
+                  href={`${site.downloadPath}?u=${encodeURIComponent(account.name)}`}
                   download={`Yart-Client-v${site.version}.jar`}
                   className="btn btn-primary btn-lg"
                 >
                   <Download size={17} /> Download Yart Client
                 </a>
                 <span className="download-note">
-                  <ShieldCheck size={14} /> Served directly from this site.
+                  <ShieldCheck size={14} /> Delivered from GitHub · SHA-256 verified.
                 </span>
               </div>
               <p className="download-support">
@@ -645,8 +735,8 @@ export default function DashboardClient() {
                 <>
                   <p className="plus-copy">
                     One-time $10. Priority support, priority verification and the Yart+ badge. Pay
-                    with crypto and verify in the queue. Your key appears automatically in this
-                    browser after the order is approved.
+                    with crypto and the site checks the blockchain itself — your key appears here
+                    the moment the payment is found.
                   </p>
                   <Link href="/store" className="btn btn-gold btn-block">
                     <Gift size={16} /> Get Yart+ · ${site.priceUsd}

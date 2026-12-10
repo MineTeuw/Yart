@@ -391,8 +391,8 @@ export default function HomePage() {
                 <em>BTC · ETH · LTC · SOL</em>
               </div>
               <p className="price-fine">
-                <Snowflake size={12} /> Manual verification. One purchase at a time — if someone is
-                ahead of you, you wait in line.
+                <Snowflake size={12} /> Automatic on-chain verification. Pay, paste the transaction
+                ID, and your key unlocks itself.
               </p>
             </article>
           </div>
@@ -400,8 +400,8 @@ export default function HomePage() {
           <div className="plus-note" data-reveal>
             <CircleDollarSign size={16} />
             <span>
-              Pay with crypto, paste the transaction ID, and the queue verifies one payment at a
-              time. No card details, no subscriptions.
+              Pay with crypto, paste the transaction ID, and the site unlocks Yart+ the moment the
+              payment hits the chain. No card details, no subscriptions.
             </span>
             <Link href="/store">
               Open checkout <ChevronRight size={14} />

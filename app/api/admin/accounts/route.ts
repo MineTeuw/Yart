@@ -4,6 +4,7 @@ import {
   deleteAccount,
   listAccounts,
   resetAccountKey,
+  setAccountPlus,
 } from "@/lib/store";
 import {
   ApiError,
@@ -63,7 +64,13 @@ export async function POST(request: Request) {
   try {
     const body = await readJson<{ slug?: unknown; action?: unknown }>(request, 4_000);
     const slug = typeof body.slug === "string" ? body.slug.trim() : "";
-    const action = body.action === "reset" || body.action === "delete" ? body.action : null;
+    const action =
+      body.action === "reset" ||
+      body.action === "delete" ||
+      body.action === "grant" ||
+      body.action === "revoke"
+        ? body.action
+        : null;
 
     if (!slug || !action) {
       return NextResponse.json(
@@ -74,6 +81,17 @@ export async function POST(request: Request) {
 
     if (action === "reset") {
       const account = await resetAccountKey(slug);
+      if (!account) {
+        return NextResponse.json(
+          { ok: false, error: "That account no longer exists." },
+          { status: 404, headers: NO_STORE },
+        );
+      }
+      return NextResponse.json({ ok: true, account }, { headers: NO_STORE });
+    }
+
+    if (action === "grant" || action === "revoke") {
+      const account = await setAccountPlus(slug, action === "grant");
       if (!account) {
         return NextResponse.json(
           { ok: false, error: "That account no longer exists." },

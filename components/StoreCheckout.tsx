@@ -207,7 +207,7 @@ export default function StoreCheckout() {
         </div>
         <span className={`slot-pill ${overview.active ? "is-busy" : "is-open"}`}>
           <i />
-          {overview.active ? "Verifying another payment" : "Verification slot open"}
+          {overview.active ? "Payment confirming" : "Auto-verification online"}
         </span>
       </div>
 
@@ -233,8 +233,8 @@ export default function StoreCheckout() {
           </h4>
           <p>
             {purchase.status === "pending"
-              ? "You have the verification slot. The team is checking your transaction. Keep this page open — your Yart+ key appears here as soon as it is approved."
-              : "One payment is verified at a time. Keep this tab open and we will move you forward automatically when the slot opens. Your transaction ID is already saved."}
+              ? "The site is checking the blockchain for your transaction. Keep this page open — your Yart+ key appears here the moment the payment is confirmed."
+              : "Your transaction is still confirming. Keep this tab open and you will be moved forward automatically as soon as the network catches up."}
           </p>
           <div className="status-timeline">
             <div className="status-step is-done">
@@ -255,10 +255,13 @@ export default function StoreCheckout() {
               <Clock3 size={13} />{" "}
               {purchase.status === "pending"
                 ? `${Math.max(0, Math.ceil((purchase.expiresAt - Date.now()) / 60_000))} min verification window`
-                : `${overview.queueLength} waiting · one at a time`}
+                : `${overview.queueLength} waiting · confirming`}
             </span>
             <span className="mono">{purchase.txid.slice(0, 10)}…{purchase.txid.slice(-6)}</span>
           </div>
+          {purchase.note && purchase.status === "pending" ? (
+            <p className="form-error">{purchase.note}</p>
+          ) : null}
           <button
             type="button"
             className="btn btn-ghost btn-sm"
@@ -283,7 +286,7 @@ export default function StoreCheckout() {
             </button>
           </div>
           <div className="status-actions">
-            <a href={site.downloadPath} download={plusBuildName} className="btn btn-gold">
+            <a href={`${site.downloadPath}?build=plus`} download={plusBuildName} className="btn btn-gold">
               <Download size={15} /> Download your build
             </a>
             <Link href="/dashboard" className="btn btn-primary">
@@ -447,8 +450,8 @@ export default function StoreCheckout() {
               {submitting ? "Submitting…" : `Submit payment · $${site.priceUsd}`}
             </button>
             <p className="checkout-fine">
-              <Snowflake size={12} /> Manual verification, one purchase at a time. If someone is
-              ahead of you, you will wait in line and be moved forward automatically.
+              <Snowflake size={12} /> Automatic on-chain verification. If your transaction is still
+              confirming you wait in line and move forward on your own — no staff action needed.
             </p>
           </form>
           </>

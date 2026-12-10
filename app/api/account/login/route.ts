@@ -43,6 +43,9 @@ export async function POST(request: Request) {
         account: {
           name: account.name,
           key: account.key,
+          minecraft: account.minecraft ?? null,
+          plus: Boolean(account.plusKey),
+          plusKey: account.plusKey ?? null,
           createdAt: account.createdAt,
         },
       },

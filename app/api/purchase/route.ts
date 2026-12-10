@@ -1,6 +1,7 @@
-import { NextResponse } from "next/server";
-import { coinById } from "@/lib/config";
+import { after, NextResponse } from "next/server";
+import { coinById, site } from "@/lib/config";
 import {
+  autoVerifyPurchase,
   createPurchase,
   getOverview,
   hasPurchaseWithTxid,
@@ -9,6 +10,7 @@ import {
 } from "@/lib/store";
 import { validateTxid } from "@/lib/txid";
 import { ApiError, getClientIp, rateLimit, readJson } from "@/lib/security";
+import { notifyStaff } from "@/lib/notify";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -105,12 +107,23 @@ export async function POST(request: Request) {
 
     const result = await createPurchase({ coin: coin.id, txid, contact });
 
+    const auto = await autoVerifyPurchase(result.purchase.id);
+    const purchase = auto?.purchase ?? result.purchase;
+
+    if (auto?.verified) {
+      after(() =>
+        notifyStaff(
+          `Yart+ unlocked automatically · ${coin.symbol} $${site.priceUsd} · ${purchase.txid.slice(0, 10)}…`,
+        ),
+      );
+    }
+
     return NextResponse.json(
       {
         ok: true,
-        state: result.state,
-        purchase: toPublicPurchase(result.purchase, result.position),
-        accessToken: result.purchase.accessToken,
+        state: purchase.status === "approved" ? "approved" : result.state,
+        purchase: toPublicPurchase(purchase, result.position),
+        accessToken: purchase.accessToken,
       },
       { headers: NO_STORE },
     );

@@ -76,6 +76,9 @@ interface AdminAccount {
   name: string;
   slug: string;
   key: string;
+  minecraft?: string;
+  plusKey?: string;
+  plusSince?: number;
   createdAt: number;
 }
 
@@ -406,7 +409,10 @@ export default function AdminClient() {
     }
   };
 
-  const accountAction = async (slug: string, action: "reset" | "delete") => {
+  const accountAction = async (
+    slug: string,
+    action: "reset" | "delete" | "grant" | "revoke",
+  ) => {
     if (accountBusy) return;
     if (
       action === "delete" &&
@@ -429,15 +435,20 @@ export default function AdminClient() {
         return;
       }
 
-      if (action === "reset" && payload.account) {
+      if (action === "delete") {
+        setAccounts((current) => current.filter((account) => account.slug !== slug));
+        flash("Name released.");
+        return;
+      }
+
+      if (payload.account) {
         const updated = payload.account as AdminAccount;
         setAccounts((current) =>
           current.map((account) => (account.slug === updated.slug ? updated : account)),
         );
-        flash(`New key for ${updated.name}.`);
-      } else {
-        setAccounts((current) => current.filter((account) => account.slug !== slug));
-        flash("Name released.");
+        if (action === "reset") flash(`New key for ${updated.name}.`);
+        if (action === "grant") flash(`${updated.name} now has Yart+.`);
+        if (action === "revoke") flash(`Yart+ removed from ${updated.name}.`);
       }
     } catch {
       setError("Could not reach the accounts API.");
@@ -621,7 +632,8 @@ export default function AdminClient() {
         (account) =>
           account.name.toLowerCase().includes(accountFilter) ||
           account.key.toLowerCase().includes(accountFilter) ||
-          account.slug.includes(accountFilter),
+          account.slug.includes(accountFilter) ||
+          (account.minecraft ?? "").toLowerCase().includes(accountFilter),
       )
     : accounts;
 
@@ -1166,7 +1178,7 @@ export default function AdminClient() {
                 className="input admin-account-search"
                 value={accountQuery}
                 onChange={(event) => setAccountQuery(event.target.value)}
-                placeholder="Search name or key"
+                placeholder="Search name, MC name or key"
                 aria-label="Search accounts"
               />
             </div>
@@ -1176,8 +1188,18 @@ export default function AdminClient() {
                 {filteredAccounts.map((account) => (
                   <div className="admin-account-row" key={account.slug}>
                     <div className="admin-account-name">
-                      <strong>{account.name}</strong>
-                      <em>Joined {new Date(account.createdAt).toLocaleDateString()}</em>
+                      <strong>
+                        {account.name}
+                        {account.plusKey ? (
+                          <span className="admin-plus-chip">
+                            <Sparkles size={10} /> Yart+
+                          </span>
+                        ) : null}
+                      </strong>
+                      <em>
+                        MC {account.minecraft || "not linked"} · Joined{" "}
+                        {new Date(account.createdAt).toLocaleDateString()}
+                      </em>
                     </div>
                     <code className="mono admin-account-key">{account.key}</code>
                     <div className="admin-account-actions">
@@ -1188,6 +1210,22 @@ export default function AdminClient() {
                         aria-label={`Copy key for ${account.name}`}
                       >
                         {copied === account.slug ? <CheckCircle2 size={15} /> : <Copy size={15} />}
+                      </button>
+                      <button
+                        type="button"
+                        className={`btn btn-sm ${account.plusKey ? "btn-ghost" : "btn-gold"}`}
+                        disabled={Boolean(accountBusy)}
+                        onClick={() =>
+                          void accountAction(account.slug, account.plusKey ? "revoke" : "grant")
+                        }
+                      >
+                        {accountBusy === `${account.slug}:grant` ||
+                        accountBusy === `${account.slug}:revoke` ? (
+                          <Loader2 size={13} className="spin" />
+                        ) : (
+                          <Sparkles size={13} />
+                        )}
+                        {account.plusKey ? "Revoke Yart+" : "Give Yart+"}
                       </button>
                       <button
                         type="button"
@@ -1222,8 +1260,9 @@ export default function AdminClient() {
             )}
 
             <p className="admin-account-note">
-              Reset generates a new numeric key and shows it here — the member must sign in again
-              with the new key. Release frees the name for someone else and removes their access.
+              Give Yart+ unlocks the member instantly — it creates a Yart+ key that appears on
+              their dashboard when they sign in, no purchase needed. Revoke removes that grant.
+              Reset generates a new numeric key; Release frees the name and removes their access.
             </p>
           </section>
         ) : null}

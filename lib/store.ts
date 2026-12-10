@@ -2,7 +2,8 @@ import { randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { Redis } from "@upstash/redis";
-import { plusBuildName } from "./config";
+import { plusBuildName, coinById } from "./config";
+import { verifyPayment } from "./payments";
 import { normalizeAccountKey, normalizeAccountName } from "./account";
 import type {
   ChangelogEntry,
@@ -546,6 +547,25 @@ export async function getAdminOverview(): Promise<{
   return { activeId, activePurchase, queue, purchases, mode };
 }
 
+async function finalizeApproval(purchase: Purchase, note?: string): Promise<Purchase> {
+  purchase.status = "approved";
+  purchase.reviewedAt = Date.now();
+  purchase.plusKey = purchase.plusKey || makePlusKey();
+  if (note?.trim()) purchase.note = note.trim();
+  const ticket = await createTicketForPurchase(purchase);
+  purchase.ticketId = ticket.id;
+  purchase.ticketToken = ticket.token;
+  await savePurchase(purchase);
+
+  const activeId = await getActiveId();
+  if (activeId === purchase.id) {
+    await releaseAndPromote();
+  } else {
+    await removeFromQueue(purchase.id);
+  }
+  return purchase;
+}
+
 export async function reviewPurchase(
   id: string,
   action: "approve" | "reject",
@@ -560,16 +580,7 @@ export async function reviewPurchase(
     if (purchase.status !== "pending") {
       throw new Error("Only the active pending payment can be approved");
     }
-    purchase.status = "approved";
-    purchase.reviewedAt = Date.now();
-    purchase.plusKey = purchase.plusKey || makePlusKey();
-    purchase.note = note?.trim() || undefined;
-    const ticket = await createTicketForPurchase(purchase);
-    purchase.ticketId = ticket.id;
-    purchase.ticketToken = ticket.token;
-    await savePurchase(purchase);
-    await releaseAndPromote();
-    return purchase;
+    return finalizeApproval(purchase, note);
   }
 
   purchase.status = "rejected";
@@ -584,6 +595,52 @@ export async function reviewPurchase(
     await removeFromQueue(id);
   }
   return purchase;
+}
+
+const lastVerifyAt = new Map<string, number>();
+
+/**
+ * Looks the transaction up on-chain and approves the order the moment it pays
+ * the Yart address. Cheap to call from every status poll because each
+ * purchase is only queried once every ten seconds per server instance.
+ */
+export async function autoVerifyPurchase(
+  id: string,
+): Promise<{ purchase: Purchase; verified: boolean } | null> {
+  const purchase = await getPurchase(id);
+  if (!purchase) return null;
+  if (purchase.status !== "pending" && purchase.status !== "queued") {
+    return { purchase, verified: false };
+  }
+
+  const coin = coinById(purchase.coin);
+  if (!coin || !coin.address.trim()) return { purchase, verified: false };
+
+  const last = lastVerifyAt.get(id) ?? 0;
+  if (Date.now() - last < 10_000) return { purchase, verified: false };
+  lastVerifyAt.set(id, Date.now());
+
+  const check = await verifyPayment(coin.id, purchase.txid, coin.address);
+  if (!check.ok) {
+    if (!check.pending && purchase.status === "pending" && purchase.note !== check.reason) {
+      purchase.note = check.reason;
+      await savePurchase(purchase);
+    }
+    return { purchase, verified: false };
+  }
+
+  // Re-read so two overlapping polls cannot both open a ticket.
+  const fresh = await getPurchase(id);
+  if (!fresh || (fresh.status !== "pending" && fresh.status !== "queued")) {
+    return { purchase: fresh ?? purchase, verified: false };
+  }
+
+  const approved = await finalizeApproval(
+    fresh,
+    `Verified on-chain · ${check.received.toFixed(6)} ${check.symbol}`,
+  );
+  lastVerifyAt.delete(id);
+  return { purchase: approved, verified: true };
 }
 
 export async function getPurchaseById(id: string): Promise<Purchase | null> {
@@ -934,6 +991,16 @@ export async function getAccountByLicense(license: string): Promise<{
   ticketId?: string;
 }> {
   const normalized = license.trim().toUpperCase();
+
+  // Keys granted from the staff accounts desk live on the account itself.
+  const accounts = await listAccounts();
+  const granted = accounts.find(
+    (account) => account.plusKey && account.plusKey.toUpperCase() === normalized,
+  );
+  if (granted?.plusKey) {
+    return { plus: true, plusKey: granted.plusKey };
+  }
+
   const purchases = await listPurchases();
   const match = purchases.find(
     (purchase) =>
@@ -974,17 +1041,31 @@ function accountKeysMatch(stored: string, provided: string): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-export async function claimAccount(name: string): Promise<
-  { ok: true; account: MemberAccount } | { ok: false; reason: "taken" }
+export async function claimAccount(
+  name: string,
+  minecraft: string,
+): Promise<
+  { ok: true; account: MemberAccount } | { ok: false; reason: "taken" | "minecraft-taken" }
 > {
   const displayName = name.trim();
   const slug = normalizeAccountName(displayName);
+  const mcName = minecraft.trim();
+
+  const existing = await listAccounts();
+  if (
+    existing.some(
+      (account) => account.minecraft && account.minecraft.toLowerCase() === mcName.toLowerCase(),
+    )
+  ) {
+    return { ok: false, reason: "minecraft-taken" };
+  }
 
   for (let attempt = 0; attempt < 6; attempt += 1) {
     const account: MemberAccount = {
       name: displayName,
       slug,
       key: makeAccountKey(),
+      minecraft: mcName,
       createdAt: Date.now(),
     };
 
@@ -1059,6 +1140,41 @@ export async function resetAccountKey(slug: string): Promise<MemberAccount | nul
     const account = state.accounts[normalized];
     if (!account) return null;
     account.key = makeAccountKey();
+    return { ...account };
+  });
+}
+
+export async function setAccountPlus(
+  slug: string,
+  granted: boolean,
+): Promise<MemberAccount | null> {
+  const normalized = normalizeAccountName(slug);
+  if (!normalized) return null;
+
+  if (redis) {
+    const account = parseStoredAccount(await redis.get(accountNameKey(normalized)));
+    if (!account) return null;
+    if (granted) {
+      account.plusKey = account.plusKey || makePlusKey();
+      account.plusSince = account.plusSince || Date.now();
+    } else {
+      delete account.plusKey;
+      delete account.plusSince;
+    }
+    await redis.set(accountNameKey(normalized), JSON.stringify(account));
+    return account;
+  }
+
+  return withState((state) => {
+    const account = state.accounts[normalized];
+    if (!account) return null;
+    if (granted) {
+      account.plusKey = account.plusKey || makePlusKey();
+      account.plusSince = account.plusSince || Date.now();
+    } else {
+      delete account.plusKey;
+      delete account.plusSince;
+    }
     return { ...account };
   });
 }

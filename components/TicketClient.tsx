@@ -209,10 +209,10 @@ export default function TicketClient({ token }: { token: string }) {
             <div className="ticket-build-copy">
               <span className="eyebrow">Instant delivery</span>
               <h2>Your Yart+ build is ready.</h2>
-              <p>Download it straight from this page. No redirects, no waiting for an upload.</p>
+              <p>Download it straight from this page. It is served by GitHub and verified with the hash below.</p>
             </div>
             <a
-              href={site.downloadPath}
+              href={`${site.downloadPath}?build=plus&u=${encodeURIComponent(memberName)}`}
               download={plusBuildName}
               className="btn btn-gold btn-lg"
             >

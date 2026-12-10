@@ -7,8 +7,10 @@ Deploys to Vercel as-is.
 - Landing page with the real ClickGUI screenshot, showcase video, GUI gallery, advent grid and FAQ
 - **Name-based dashboard**: claim a unique name once, get a numeric access key and skip the key form
 - **Yart+** checkout: $10 USD in Bitcoin, Ethereum, Litecoin or Solana, one buyer verified at a time
-- **Instant build delivery**: the client jar downloads from this site for free members and approved
-  Yart+ buyers, with no GitHub redirect and no waiting for a staff upload
+- **Instant build delivery**: the client jar is served by GitHub for free members and approved
+  Yart+ buyers, with no staff upload and no Vercel bandwidth bill
+- **Accounts**: claim a name and link your Minecraft username; staff can hand out Yart+ straight
+  from the accounts desk, reset keys or release a name
 - **Live support chat**: anyone can start a chat at `/support` — free members, Yart+ buyers or
   guests who leave a contact — without needing a purchase. Messages arrive on their own, with
   chat bubbles, Enter-to-send and a jump-to-latest pill
@@ -68,13 +70,15 @@ Copy `.env.example` to `.env.local` and fill in the values. On Vercel, add the s
 | `UPSTASH_REDIS_REST_URL` | Alternative | Used if the `KV_*` names are absent |
 | `UPSTASH_REDIS_REST_TOKEN` | Alternative | Used if the `KV_*` names are absent |
 | `BLOB_READ_WRITE_TOKEN` | For ticket uploads on Vercel | Vercel Blob store token for `.jar` attachments |
+| `DISCORD_WEBHOOK_URL` | Optional | Staff log webhook for new accounts, downloads and auto-approved orders. Server-side only |
+| `DOWNLOAD_URL` | No | Override the GitHub jar URL used by `/api/download` |
 
 All four networks are enabled by default using the addresses in `lib/config.ts`. Set an env var only
 to override that address. The API rejects purchases when the checkout is paused from the staff desk.
 
 ---
 
-## Crypto checkout and the queue
+## Crypto checkout
 
 1. Buyer picks a network. The page shows the address, a QR code and the $10 USD price.
 2. Buyer sends the USD equivalent and pastes the transaction ID.
@@ -82,18 +86,19 @@ to override that address. The API rejects purchases when the checkout is paused 
    - BTC / LTC: 64 hex characters
    - ETH: `0x` + 64 hex characters (the prefix is optional)
    - SOL: 64–100 base58 characters
-4. The first purchase takes the **active verification slot** (20-minute window). Every later
-   purchase is appended to a **FIFO queue** (45-minute expiry).
-5. In `/admin → Payments`, staff open the explorer link, verify the amount, then **Approve** or
-   **Reject** with an optional note shown to the buyer.
-6. Approval generates a `YART-XXXX-XXXX-XXXX` key, opens an **order chat**, delivers the build
-   immediately in that chat, and promotes the next queued buyer automatically.
-7. The buyer's checkout polls `/api/purchase/status` every 5 seconds. The key appears there and is
+4. The server checks the transaction on-chain — Blockstream (BTC), LitecoinSpace (LTC), a public
+   Ethereum JSON-RPC (ETH) and the Solana RPC (SOL) — and compares the amount sent to the Yart
+   address against the live CoinGecko price for $10.
+5. A valid payment unlocks Yart+ immediately: key, order chat and build. Unconfirmed transactions
+   wait in a FIFO queue and are checked again on every status poll, then approve themselves.
+6. The buyer's checkout polls `/api/purchase/status` every 5 seconds. The key appears there and is
    saved in `localStorage` for the dashboard.
+7. Staff can still approve or reject by hand in `/admin → Payments` if a network API is down.
 
-The `.jar` is served from the site itself (`public/downloads/`), so the buyer never leaves for
-GitHub. The free download on the dashboard and the Yart+ download in the order chat use the same
-file, but the Plus download is labelled `YartPlus-Build-v<version>.jar`.
+The `.jar` is downloaded from GitHub. `/api/download` is a tiny same-origin redirect that logs the
+download and sends the browser to the raw file, so Vercel never pays for the 3 MB transfer. The free
+download on the dashboard and the Yart+ download in the order chat use the same file, but the Plus
+download is labelled `YartPlus-Build-v<version>.jar`.
 
 Each purchase gets a secret access token. Knowing the purchase UUID alone is not enough to read its
 status.
@@ -120,7 +125,8 @@ Approving a payment opens a private chat with a random 32-character token.
 - Messages poll every 3 seconds on the member side and every 4 seconds in the staff desk; sending
   is optimistic, Enter sends and Shift+Enter adds a new line
 - Staff: `/admin → Tickets` — inbox, reply, close/reopen, delete, upload `.jar` (max 25 MB)
-- Staff: `/admin → Accounts` — search claimed names, copy keys, reset a key or release a name
+- Staff: `/admin → Accounts` — search claimed names, MC names or keys, copy keys, give or revoke
+  Yart+, reset a key or release a name
 - Uploads go to Vercel Blob when `BLOB_READ_WRITE_TOKEN` is set, otherwise to `.data/uploads` locally
 - Downloads are proxied through the API and require either the chat token or an admin session
 
@@ -158,6 +164,8 @@ For a production site with multiple serverless instances, connect Redis so the l
 `/dashboard` does **not** ask for a license key. On the first visit the visitor claims a name:
 
 - names are 3-20 characters (`A-Z`, `a-z`, `0-9`, `_`) and unique across the site, case-insensitive
+- a Minecraft username (3-16 characters) is linked to the account and shown in the staff accounts
+  desk, so staff can match a site name to an in-game name
 - the server generates a random numeric access key (`0000-0000-0000-0000`) for that name
 - the name and key are saved in the browser, so returning visitors stay signed in
 - the key acts as the password, and can be used from **I already have a key** on another device
@@ -166,16 +174,18 @@ Name claims and sign-ins are rate-limited, and keys are compared in constant tim
 the same Redis store as purchases and tickets (or `.data/purchases.json` locally), so a name cannot
 be claimed twice. The dashboard offers:
 
-- direct download of `public/downloads/yart-client-1.0.0.jar`
+- direct download of the client jar through `/api/download` (GitHub-hosted)
 - SHA-256 copy button (`43A3DF75…37B0E5`)
 - Yart+ status and an **Open your order chat** link after a purchase is approved
 - live changelog from the staff desk, install steps and support links
 
 Yart+ keys are separate from the account key. After approval the checkout saves the Yart+ key, and
-the server looks it up to unlock Yart+ status and the order chat link.
+the server looks it up to unlock Yart+ status and the order chat link. Staff can also grant Yart+
+from `/admin → Accounts`; that key is attached to the account and appears on the member's dashboard
+the next time it loads.
 
-The JAR is served from this site. Replace `public/downloads/yart-client-1.0.0.jar` and update
-`site.version`, `site.fileSize` and `site.sha256` in `lib/config.ts` when you ship a new build.
+The JAR is downloaded from GitHub (`site.downloadUrl`). Update `site.version`, `site.fileSize` and
+`site.sha256` in `lib/config.ts` when you ship a new build.
 
 ---
 

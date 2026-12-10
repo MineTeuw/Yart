@@ -1,5 +1,6 @@
-import { NextResponse } from "next/server";
-import { getPurchaseStatus, toPublicPurchase } from "@/lib/store";
+import { after, NextResponse } from "next/server";
+import { autoVerifyPurchase, getPurchaseStatus, toPublicPurchase } from "@/lib/store";
+import { notifyStaff } from "@/lib/notify";
 import { getClientIp, rateLimit } from "@/lib/security";
 
 export const runtime = "nodejs";
@@ -41,11 +42,30 @@ export async function GET(request: Request) {
         { status: 404, headers: NO_STORE },
       );
     }
+
+    let purchase = result.purchase;
+    let position = result.position;
+
+    if (purchase.status === "pending" || purchase.status === "queued") {
+      const auto = await autoVerifyPurchase(purchase.id);
+      if (auto) {
+        purchase = auto.purchase;
+        if (auto.verified) {
+          position = 0;
+          after(() =>
+            notifyStaff(
+              `Yart+ unlocked automatically · ${purchase.txid.slice(0, 10)}… · ${purchase.note ?? ""}`,
+            ),
+          );
+        }
+      }
+    }
+
     return NextResponse.json(
       {
         ok: true,
-        purchase: toPublicPurchase(result.purchase, result.position || undefined),
-        position: result.position,
+        purchase: toPublicPurchase(purchase, position || undefined),
+        position,
       },
       { headers: NO_STORE },
     );

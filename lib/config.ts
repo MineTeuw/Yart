@@ -17,12 +17,17 @@ export const site = {
   tagline: "Own the night. Rule the winter.",
   description:
     "A next-generation Minecraft client wrapped in a winter wonderland. 70+ modules, Fabric 1.21.11, and a community that never sleeps.",
-  downloadPath: "/downloads/yart-client-1.0.0.jar",
+  /** Same-origin hop that logs the download and redirects to GitHub. */
+  downloadPath: "/api/download",
+  /** Bytes are served by GitHub, so Vercel does not pay for downloads. */
+  downloadUrl:
+    process.env.DOWNLOAD_URL ||
+    "https://raw.githubusercontent.com/dakotafrr-afk/meow/main/yart-client-1.0.0.jar",
   version: "1.0.0",
   minecraft: "1.21.11",
   loader: "Fabric",
   fileSize: "3.0 MB",
-  sha256: "C4567DEE689BA040D704A3111CFE2147C4CD05983313A2869D0C3A4147066BDC",
+  sha256: "43A3DF753733BF171A0482AA8F75DFD15106E5D5796DE125172DAB2E6137B0E5",
   priceUsd: 10,
   year: 2026,
 };
@@ -122,11 +127,11 @@ export const faqs = [
   },
   {
     q: "How does the crypto checkout work?",
-    a: "Pick a network, send $10 USD worth of crypto to the address shown, then paste the transaction ID. Payments are verified manually, one at a time, so a second buyer waits in line until the first is confirmed.",
+    a: "Pick a network, send $10 USD worth of crypto to the address shown, then paste the transaction ID. The site checks the blockchain itself and unlocks Yart+ as soon as the payment is found — usually within seconds. Nothing is manually reviewed.",
   },
   {
     q: "Why is there a purchase queue?",
-    a: "Verification is handled by a human. The queue keeps every payment fair, prevents double-processing, and makes sure each buyer gets their Yart+ key in order.",
+    a: "If a transaction is still confirming on-chain, it waits in line until the network catches up. You keep your place automatically and the site approves you the moment the payment is visible.",
   },
   {
     q: "Is Yart affiliated with Mojang or Microsoft?",

@@ -100,6 +100,11 @@ export interface MemberAccount {
   slug: string;
   /** Random numeric access key, formatted XXXX-XXXX-XXXX-XXXX. */
   key: string;
+  /** Minecraft username linked to the account. */
+  minecraft?: string;
+  /** Yart+ key granted by staff from the accounts desk. */
+  plusKey?: string;
+  plusSince?: number;
   createdAt: number;
 }
 
