@@ -116,12 +116,21 @@ export async function POST(request: Request) {
           `Yart+ unlocked automatically · ${coin.symbol} $${site.priceUsd} · ${purchase.txid.slice(0, 10)}…`,
         ),
       );
+    } else if (auto?.rejected) {
+      after(() =>
+        notifyStaff(
+          `Yart+ payment rejected automatically · ${coin.symbol} · ${purchase.note ?? "did not match the Yart address"}`,
+        ),
+      );
     }
 
     return NextResponse.json(
       {
         ok: true,
-        state: purchase.status === "approved" ? "approved" : result.state,
+        state:
+          purchase.status === "approved" || purchase.status === "rejected"
+            ? purchase.status
+            : result.state,
         purchase: toPublicPurchase(purchase, result.position),
         accessToken: purchase.accessToken,
       },

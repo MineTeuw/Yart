@@ -91,9 +91,13 @@ to override that address. The API rejects purchases when the checkout is paused 
    address against the live CoinGecko price for $10.
 5. A valid payment unlocks Yart+ immediately: key, order chat and build. Unconfirmed transactions
    wait in a FIFO queue and are checked again on every status poll, then approve themselves.
-6. The buyer's checkout polls `/api/purchase/status` every 5 seconds. The key appears there and is
-   saved in `localStorage` for the dashboard.
-7. Staff can still approve or reject by hand in `/admin → Payments` if a network API is down.
+6. Transactions that exist but pay the wrong address, the wrong amount or failed on-chain are
+   rejected immediately. The reason is shown to the buyer and listed in `/admin → Payments`, so a
+   mistyped transaction ID never blocks the real one — the checkout also offers a
+   **Use a different txid** button while a payment is still confirming.
+7. The buyer's checkout polls `/api/purchase/status` every 5 seconds. The key appears there and is
+   saved per account in `localStorage` for the dashboard.
+8. Staff can still approve or reject by hand in `/admin → Payments` if a network API is down.
 
 The `.jar` is downloaded from GitHub. `/api/download` is a tiny same-origin redirect that logs the
 download and sends the browser to the raw file, so Vercel never pays for the 3 MB transfer. The free
@@ -180,10 +184,11 @@ be claimed twice. The dashboard offers:
 - Yart+ status and an **Open your order chat** link after a purchase is approved
 - live changelog from the staff desk, install steps and support links
 
-Yart+ keys are separate from the account key. After approval the checkout saves the Yart+ key, and
-the server looks it up to unlock Yart+ status and the order chat link. Staff can also grant Yart+
-from `/admin → Accounts`; that key is attached to the account and appears on the member's dashboard
-the next time it loads.
+Yart+ keys are separate from the account key. After approval the checkout saves the Yart+ key in a
+per-account browser slot, and the server looks it up to unlock Yart+ status and the order chat link.
+Staff can also grant Yart+ from `/admin → Accounts`; that key is attached to the account and appears
+on the member's dashboard the next time it loads. Revoking clears the grant server-side, and the
+dashboard re-checks the cached key on load so the badge and key disappear instead of going stale.
 
 The JAR is downloaded from GitHub (`site.downloadUrl`). Update `site.version`, `site.fileSize` and
 `site.sha256` in `lib/config.ts` when you ship a new build.

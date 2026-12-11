@@ -66,30 +66,7 @@ export function currentOwner(): string {
 
 export function readPlusKey(owner: string): string | null {
   const direct = (localStorage.getItem(`${PLUS_PREFIX}${owner}`) || "").trim().toUpperCase();
-  if (direct) return direct;
-
-  // Migrate a key saved before ownership tracking, but only when the record
-  // actually names this account. Ownerless legacy keys are ignored.
-  const legacy = (localStorage.getItem(LEGACY_PLUS_KEY) || "").trim().toUpperCase();
-  const legacyOwner = (localStorage.getItem(LEGACY_PLUS_OWNER) || "").trim();
-  if (legacy && legacyOwner && legacyOwner === owner) {
-    localStorage.setItem(`${PLUS_PREFIX}${owner}`, legacy);
-    localStorage.removeItem(LEGACY_PLUS_KEY);
-    localStorage.removeItem(LEGACY_PLUS_OWNER);
-    return legacy;
-  }
-  return null;
-}
-
-/**
- * Removes a pre-ownership Yart+ key from the shared legacy slot and returns it
- * so the caller can validate it before re-saving it for a specific account.
- */
-export function takeLegacyPlusKey(): string | null {
-  const legacy = (localStorage.getItem(LEGACY_PLUS_KEY) || "").trim().toUpperCase();
-  localStorage.removeItem(LEGACY_PLUS_KEY);
-  localStorage.removeItem(LEGACY_PLUS_OWNER);
-  return legacy || null;
+  return direct || null;
 }
 
 export function savePlusKey(owner: string, key: string): void {

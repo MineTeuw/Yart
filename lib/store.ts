@@ -606,33 +606,57 @@ const lastVerifyAt = new Map<string, number>();
  */
 export async function autoVerifyPurchase(
   id: string,
-): Promise<{ purchase: Purchase; verified: boolean } | null> {
+): Promise<{ purchase: Purchase; verified: boolean; rejected: boolean } | null> {
   const purchase = await getPurchase(id);
   if (!purchase) return null;
   if (purchase.status !== "pending" && purchase.status !== "queued") {
-    return { purchase, verified: false };
+    return { purchase, verified: false, rejected: false };
   }
 
   const coin = coinById(purchase.coin);
-  if (!coin || !coin.address.trim()) return { purchase, verified: false };
+  if (!coin || !coin.address.trim()) return { purchase, verified: false, rejected: false };
 
   const last = lastVerifyAt.get(id) ?? 0;
-  if (Date.now() - last < 10_000) return { purchase, verified: false };
+  if (Date.now() - last < 10_000) return { purchase, verified: false, rejected: false };
   lastVerifyAt.set(id, Date.now());
 
   const check = await verifyPayment(coin.id, purchase.txid, coin.address);
   if (!check.ok) {
-    if (!check.pending && purchase.status === "pending" && purchase.note !== check.reason) {
-      purchase.note = check.reason;
-      await savePurchase(purchase);
+    if (check.pending) {
+      if (purchase.note !== check.reason) {
+        purchase.note = check.reason;
+        await savePurchase(purchase);
+      }
+      return { purchase, verified: false, rejected: false };
     }
-    return { purchase, verified: false };
+
+    // The blockchain gave a definitive answer (wrong address, wrong amount or a
+    // failed transaction). Close the order immediately so the buyer can submit
+    // the real transaction ID and staff can see exactly why it was refused.
+    const fresh = await getPurchase(id);
+    if (!fresh || (fresh.status !== "pending" && fresh.status !== "queued")) {
+      return { purchase: fresh ?? purchase, verified: false, rejected: false };
+    }
+
+    fresh.status = "rejected";
+    fresh.reviewedAt = Date.now();
+    fresh.note = check.reason;
+    await savePurchase(fresh);
+
+    const activeId = await getActiveId();
+    if (activeId === fresh.id) {
+      await releaseAndPromote();
+    } else {
+      await removeFromQueue(fresh.id);
+    }
+    lastVerifyAt.delete(id);
+    return { purchase: fresh, verified: false, rejected: true };
   }
 
   // Re-read so two overlapping polls cannot both open a ticket.
   const fresh = await getPurchase(id);
   if (!fresh || (fresh.status !== "pending" && fresh.status !== "queued")) {
-    return { purchase: fresh ?? purchase, verified: false };
+    return { purchase: fresh ?? purchase, verified: false, rejected: false };
   }
 
   const approved = await finalizeApproval(
@@ -640,7 +664,7 @@ export async function autoVerifyPurchase(
     `Verified on-chain · ${check.received.toFixed(6)} ${check.symbol}`,
   );
   lastVerifyAt.delete(id);
-  return { purchase: approved, verified: true };
+  return { purchase: approved, verified: true, rejected: false };
 }
 
 export async function getPurchaseById(id: string): Promise<Purchase | null> {

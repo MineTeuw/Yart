@@ -32,12 +32,12 @@ import { modules, site } from "@/lib/config";
 import { isValidAccountName, normalizeAccountKey } from "@/lib/account";
 import {
   clearAccount,
+  forgetPlusKey,
   ownerOf,
   readAccount,
   readPlusKey,
   resetForNewAccount,
   savePlusKey,
-  takeLegacyPlusKey,
   writeAccount,
 } from "@/lib/browser";
 import type { ChangelogEntry } from "@/lib/types";
@@ -63,6 +63,31 @@ export default function DashboardClient() {
   const [supportBusy, setSupportBusy] = useState(false);
   const [supportError, setSupportError] = useState("");
 
+  // A key cached in this browser is only a hint. Re-check it so a staff revoke
+  // removes Yart+ from the member's dashboard instead of leaving a stale badge.
+  const validatePlusKey = (owner: string, candidate: string) => {
+    void fetch("/api/account", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ plusKey: candidate }),
+    })
+      .then((response) => response.json())
+      .then((payload) => {
+        if (payload?.ok && payload.plus === false) {
+          // Only clear the key we validated — a fresh staff grant may have
+          // replaced it while this request was in flight.
+          if ((readPlusKey(owner) || "") === candidate) {
+            forgetPlusKey(owner);
+            setPlusKey(null);
+            setPlusTicket(null);
+          }
+        }
+      })
+      .catch(() => {
+        // Offline: keep the cached key visible until the next load.
+      });
+  };
+
   useEffect(() => {
     setMounted(true);
 
@@ -76,38 +101,13 @@ export default function DashboardClient() {
       setAccount(session);
       const owner = ownerOf(session.name);
 
-      // Yart+ is scoped to the signed-in account. A key saved before this
-      // ownership tracking existed is validated once and then moved to the
-      // account's own slot, so a new account can never inherit it.
+      // Yart+ is scoped to the signed-in account. Keys saved by the old
+      // browser-wide flow are intentionally ignored, so a newly claimed account
+      // can never inherit somebody else's purchase.
       const scopedPlus = readPlusKey(owner);
       if (scopedPlus) {
         setPlusKey(scopedPlus);
-      } else {
-        const legacyPlus = takeLegacyPlusKey();
-        if (legacyPlus) {
-          void fetch("/api/account", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ plusKey: legacyPlus }),
-          })
-            .then((response) => response.json())
-            .then((payload) => {
-              if (payload?.ok && payload.plus) {
-                const key =
-                  typeof payload.plusKey === "string" && payload.plusKey
-                    ? payload.plusKey
-                    : legacyPlus;
-                savePlusKey(owner, key);
-                setPlusKey(key);
-                setPlusTicket(
-                  typeof payload.ticketToken === "string" ? payload.ticketToken : null,
-                );
-              }
-            })
-            .catch(() => {
-              // If the lookup fails the legacy key is simply dropped.
-            });
-        }
+        validatePlusKey(owner, scopedPlus);
       }
 
       // Refresh Yart+ state in case staff granted it from the accounts desk.
@@ -136,6 +136,9 @@ export default function DashboardClient() {
                 ? payload.account.ticketToken
                 : null,
             );
+          } else {
+            const scoped = readPlusKey(owner);
+            if (scoped) validatePlusKey(owner, scoped);
           }
         })
         .catch(() => {
@@ -259,39 +262,9 @@ export default function DashboardClient() {
         );
       } else {
         const scoped = readPlusKey(owner);
-        if (scoped) {
-          setPlusKey(scoped);
-          setPlusTicket(null);
-        } else {
-          const legacy = takeLegacyPlusKey();
-          if (legacy) {
-            void fetch("/api/account", {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify({ plusKey: legacy }),
-            })
-              .then((response) => response.json())
-              .then((result) => {
-                if (result?.ok && result.plus) {
-                  const key =
-                    typeof result.plusKey === "string" && result.plusKey
-                      ? result.plusKey
-                      : legacy;
-                  savePlusKey(owner, key);
-                  setPlusKey(key);
-                  setPlusTicket(
-                    typeof result.ticketToken === "string" ? result.ticketToken : null,
-                  );
-                }
-              })
-              .catch(() => {
-                // The key stays server-side; the dashboard can retry later.
-              });
-          } else {
-            setPlusKey(null);
-            setPlusTicket(null);
-          }
-        }
+        setPlusKey(scoped);
+        setPlusTicket(null);
+        if (scoped) validatePlusKey(owner, scoped);
       }
       setNameInput("");
       setKeyInput("");

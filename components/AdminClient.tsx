@@ -797,6 +797,11 @@ export default function AdminClient() {
                           </a>
                         ) : null}
                       </div>
+                      {data.activePurchase.note ? (
+                        <p className="admin-reason">
+                          <AlertTriangle size={13} /> {data.activePurchase.note}
+                        </p>
+                      ) : null}
                     </div>
                     <label className="label" htmlFor="admin-note">
                       Note (optional, shown to the buyer)
@@ -861,6 +866,9 @@ export default function AdminClient() {
                           <span>
                             {purchase.contact || "No contact"} · {timeAgo(purchase.createdAt)}
                           </span>
+                          {purchase.note ? (
+                            <span className="admin-queue-reason">{purchase.note}</span>
+                          ) : null}
                         </div>
                         <button
                           type="button"

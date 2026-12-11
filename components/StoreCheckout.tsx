@@ -265,13 +265,18 @@ export default function StoreCheckout() {
           {purchase.note && purchase.status === "pending" ? (
             <p className="form-error">{purchase.note}</p>
           ) : null}
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            onClick={() => void refreshStatus(purchase.id, accessToken)}
-          >
-            <Loader2 size={14} /> Refresh status
-          </button>
+          <div className="status-actions">
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => void refreshStatus(purchase.id, accessToken)}
+            >
+              <Loader2 size={14} /> Refresh status
+            </button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={reset}>
+              Use a different txid
+            </button>
+          </div>
         </div>
       ) : null}
 

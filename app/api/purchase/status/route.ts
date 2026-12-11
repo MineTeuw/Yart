@@ -57,6 +57,13 @@ export async function GET(request: Request) {
               `Yart+ unlocked automatically · ${purchase.txid.slice(0, 10)}… · ${purchase.note ?? ""}`,
             ),
           );
+        } else if (auto.rejected) {
+          position = 0;
+          after(() =>
+            notifyStaff(
+              `Yart+ payment rejected automatically · ${purchase.coin.toUpperCase()} · ${purchase.note ?? "did not match the Yart address"}`,
+            ),
+          );
         }
       }
     }
